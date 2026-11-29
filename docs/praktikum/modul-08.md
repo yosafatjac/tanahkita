@@ -2,7 +2,7 @@
 
 * **Nama/NIM**     : Yosafat Jacobus / 105224016
 * **Repositori**   : [https://github.com/yosafatjac/tanahkita](https://github.com/yosafatjac/tanahkita)
-* **Branch kerja** : `praktikum/modul-08` (digabungkan ke `main`)
+* **Branch kerja** : `praktikum/modul-08` (digabungkan ke `main` melalui [PR #18](https://github.com/yosafatjac/tanahkita/pull/18))
 * **Produk**       : **TanahKita** — Sistem Pencatatan dan Pembuktian Penguasaan Tanah Adat Papua (Kabupaten Mimika)
 
 ---
@@ -218,36 +218,40 @@ Prerendering docs
 | **16** | `POST /api/v1/item` dengan `judul` duplikat seed (`"Kawasan Ulayat Lembah Nemangkawi"`) | `409` | `409` | **Lulus** |
 
 ### B. Verifikasi Koleksi Bruno & Asersi Otomatis (`docs/api/bruno/`)
-Koleksi Bruno disimpan sebagai berkas teks `.bru` di [docs/api/bruno/](../api/bruno/) dengan asersi kode status dan `content-type`, lalu dieksekusi langsung terhadap server lokal menggunakan Bruno CLI (`npx @usebruno/cli run`):
+Koleksi Bruno disimpan sebagai berkas teks `.bru` di [docs/api/bruno/](../api/bruno/) dengan 16 asersi kode status dan `content-type`, lalu dieksekusi langsung terhadap server lokal menggunakan Bruno CLI (`npx @usebruno/cli run --reporter-html ../bruno-report.html`) sehingga menghasilkan laporan interaktif [docs/api/bruno-report.html](../api/bruno-report.html):
 
 ```text
-01-daftar-item-200 (200 OK) - 116 ms
+01-daftar-item-200 (200 OK) - 56 ms
    ✓ res.status: eq 200
    ✓ res.body.meta.batas: eq 2
-02-daftar-item-batas-500-400 (400 Bad Request) - 12 ms
+02-daftar-item-batas-500-400 (400 Bad Request) - 16 ms
    ✓ res.status: eq 400
    ✓ res.headers['content-type']: contains application/problem+json
-03-buat-item-201 (201 Created) - 13 ms
+03-buat-item-201 (201 Created) - 26 ms
    ✓ res.status: eq 201
    ✓ res.headers.location: isDefined
-04-buat-item-invalid-422 (422 Unprocessable Entity) - 6 ms
+04-buat-item-invalid-422 (422 Unprocessable Entity) - 7 ms
    ✓ res.status: eq 422
    ✓ res.headers['content-type']: contains application/problem+json
-05-detail-item-99999-404 (404 Not Found) - 15 ms
+05-detail-item-99999-404 (404 Not Found) - 606 ms
    ✓ res.status: eq 404
    ✓ res.headers['content-type']: contains application/problem+json
-06-patch-kosong-422 (422 Unprocessable Entity) - 17 ms
+06-patch-kosong-422 (422 Unprocessable Entity) - 13 ms
    ✓ res.status: eq 422
    ✓ res.headers['content-type']: contains application/problem+json
-07-delete-item-berelasi-409 (409 Conflict) - 16 ms
+07-delete-item-berelasi-409 (409 Conflict) - 11 ms
    ✓ res.status: eq 409
    ✓ res.headers['content-type']: contains application/problem+json
-08-daftar-ulasan-item-200 (200 OK) - 12 ms
+08-daftar-ulasan-item-200 (200 OK) - 444 ms
    ✓ res.status: eq 200
    ✓ res.body.data: isDefined
 
-📊 Execution Summary: Status ✓ PASS | Requests: 8 (8 Passed) | Assertions: 16/16 | Duration: 810 ms
+📊 Execution Summary: Status ✓ PASS | Requests: 8 (8 Passed) | Assertions: 16/16 | Duration: 1670 ms
 ```
+
+![Ringkasan Dashboard Laporan Uji Bruno (8/8 Requests Passed, 16/16 Assertions Passed)](./screenshoot/modul-08/02_bruno_test_report.png)
+
+![Daftar 8 Request Koleksi Bruno Beserta Status Asersi Lulus (200, 400, 201, 422, 404, 409)](./screenshoot/modul-08/03_bruno_requests_assertions.png)
 
 ---
 
@@ -266,7 +270,7 @@ Pada domain **TanahKita**, setiap baris `Ulasan` merepresentasikan kesaksian sak
 
 ### 3. Batas Maksimum Paginasi (`batas <= 50`) dan Struktur Path `/api/v1`
 * **Batas Paginasi `50` + Transaksi Baca:** Sesuai pencegahan **OWASP API Security Top 10 2023 (`API4:2023 Unrestricted Resource Consumption`)**, membatasi `batas` maksimum `50` di `skemaKueriItem` mencegah satu permintaan nakal seperti `?batas=1000000` menguras memori Node.js dan koneksi PostgreSQL. Eksekusi `findMany` dan `count` dibungkus dalam satu `prisma.$transaction([...])` agar angka `meta.total` selalu konsisten dengan potongan `data` yang dikembalikan.
-* **Struktur Path Kata Benda & Versi Kontrak (`/api/v1`):** Seluruh URI menggunakan kata benda sumber daya tanpa kata kerja (`/api/v1/item`, `/api/v1/item/{id}`, `/api/v1/item/{id}/ulasan`), sedangkan kata kerja diwakili oleh metode HTTP (`GET`, `POST`, `PATCH`, `DELETE`) sesuai prinsip REST. Prefiks `/v1` menjaga kompatibilitas kontrak apabila di masa depan terjadi perubahan skema yang memutus kompatibilitas (*breaking change* $\rightarrow$ `/api/v2`).
+* **Struktur Path Kata Benda & Versi Kontrak (`/api/v1`):** Seluruh URI menggunakan kata benda sumber daya tanpa kata kerja (`/api/v1/item`, `/api/v1/item/{id}`, `/api/v1/item/{id}/ulasan`), sedangkan kata kerja diwakili oleh metode HTTP (`GET`, `POST`, `PATCH`, `DELETE`) sesuai prinsip REST. Prefiks `/v1` menjaga kompatibilitas kontrak apabila di masa depan terjadi perubahan skema yang memutus kompatibilitas (*breaking change* → `/api/v2`).
 
 ### 4. Kendala Teknis dan Penyelesaian
 * **Kendala Jebakan `.default()` pada `.partial()` di Zod 4:** Apabila nilai `.default("Kuala Kencana")` dan `.default(10)` diletakkan langsung di dalam `skemaItemDasar`, maka turunan `skemaItemUbah = skemaItemDasar.partial()` akan otomatis mengisi `distrik` dan `luasHektar` setiap kali `PATCH` dipanggil—mengakibatkan payload kosong `{}` lolos validasi (bukan `422`) sekaligus menimpa `distrik` dan `luasHektar` asli item di database!
