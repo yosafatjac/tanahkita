@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { bacaId, bacaJson, galatValidasi, problem } from "@/lib/api/problem";
@@ -48,6 +49,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
       where: { id },
       data: hasil.data,
     });
+    revalidateTag("item", "max"); // tandai cache daftar item sebagai basi
     return Response.json(item);
   } catch (e: unknown) {
     if (rekamanTidakAda(e)) return tidakAda(id);
@@ -79,5 +81,6 @@ export async function DELETE(_request: Request, { params }: Ctx) {
     throw e;
   }
 
+  revalidateTag("item", "max"); // tandai cache daftar item sebagai basi
   return new Response(null, { status: 204 });
 }

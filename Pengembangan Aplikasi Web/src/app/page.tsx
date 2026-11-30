@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { MOCK_CLAIMS } from "@/data/mockClaims";
-import { ambilDaftarItem } from "@/lib/data";
+import { daftarItemPublik } from "@/lib/layanan/item";
 import RingkasanArsip from "@/components/RingkasanArsip";
 import EksplorasiKlaim from "@/components/EksplorasiKlaim";
 
@@ -11,7 +11,7 @@ export default async function HomePage() {
   let totalVerified = MOCK_CLAIMS.filter((c) => c.status === "TERVERIFIKASI_ADAT").length;
 
   try {
-    const daftarDb = await ambilDaftarItem();
+    const { items: daftarDb } = await daftarItemPublik();
     if (daftarDb.length > 0) {
       totalKlaim = daftarDb.length;
       totalLuas = daftarDb.reduce((acc, curr) => acc + curr.luasHektar, 0);
