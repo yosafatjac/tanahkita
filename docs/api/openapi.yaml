@@ -18,6 +18,8 @@ tags:
     description: Pengelolaan arsip wilayah ulayat adat Kabupaten Mimika
   - name: Ulasan
     description: Pembacaan kesaksian saksi batas adat yang berelasi dengan wilayah ulayat
+  - name: Cuaca
+    description: Informasi suhu udara terkini wilayah Kabupaten Mimika dari layanan eksternal Open-Meteo
 paths:
   /item:
     get:
@@ -158,6 +160,31 @@ paths:
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
+
+  /cuaca:
+    get:
+      tags: [Cuaca]
+      summary: Suhu terkini wilayah Kabupaten Mimika dari Open-Meteo
+      operationId: ambilCuaca
+      responses:
+        "200":
+          description: Data suhu terkini tersedia
+          headers:
+            Cache-Control:
+              description: Mencegah penyimpanan suhu yang cepat usang pada peramban dan proxy
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cuaca"
+        "503":
+          description: Layanan cuaca tidak dapat dihubungi
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
 components:
   parameters:
@@ -330,6 +357,19 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Ulasan"
+
+    Cuaca:
+      type: object
+      required:
+        - suhuC
+        - waktu
+      properties:
+        suhuC:
+          type: number
+          example: 29.4
+        waktu:
+          type: string
+          example: "2026-11-30T11:30"
 
     Problem:
       type: object

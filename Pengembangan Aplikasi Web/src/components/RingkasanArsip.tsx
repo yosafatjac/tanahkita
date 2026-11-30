@@ -1,9 +1,9 @@
 import React from "react";
 import Link from "next/link";
-import { ambilDaftarItem } from "@/lib/data";
+import { daftarItemPublik } from "@/lib/layanan/item";
 import { MOCK_KATALOG } from "@/data/mockKatalog";
 
-// Server Component (tanpa "use client"): mengambil data langsung dari PostgreSQL 18 melalui Prisma ORM 7
+// Server Component (tanpa "use client"): membaca data katalog bersama yang di-cache
 export default async function RingkasanArsip() {
   let tigaTerbaru: Array<{
     id: number | string;
@@ -18,7 +18,7 @@ export default async function RingkasanArsip() {
   }> = [];
 
   try {
-    const daftarDb = await ambilDaftarItem();
+    const { items: daftarDb } = await daftarItemPublik();
     if (daftarDb.length > 0) {
       tigaTerbaru = daftarDb.slice(0, 3).map((it) => ({
         id: it.id,

@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import type { Item, Ulasan } from "@/lib/tipe";
+import type { Item } from "@/lib/tipe";
 
 export class ItemBackendService {
   static async getAll(): Promise<Item[]> {

@@ -1,17 +1,19 @@
-import React from "react";
+import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
-import { ambilDaftarItem } from "@/lib/data";
+import KartuCuaca from "@/components/KartuCuaca";
+import { daftarItemPublik } from "@/lib/layanan/item";
 
 export const metadata: Metadata = {
   title: "Katalog Wilayah Ulayat — TanahKita",
 };
 
 export default async function HalamanKatalog() {
-  // connection() memastikan halaman selalu membaca data terbaru saat ada permintaan (Modul 6)
-  await connection();
-  const items = await ambilDaftarItem();
+  const { items, diambilPada } = await daftarItemPublik();
+  const pukul = new Date(diambilPada).toLocaleTimeString("id-ID", {
+    timeZone: "Asia/Jakarta",
+  });
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       {/* Breadcrumb Nav */}
@@ -23,23 +25,28 @@ export default async function HalamanKatalog() {
             </Link>
           </li>
           <li>/</li>
-          <li className="font-semibold text-stone-800">Katalog Wilayah Ulayat (PostgreSQL 18)</li>
+          <li className="font-semibold text-stone-800">
+            Katalog Wilayah Ulayat (PostgreSQL 18)
+          </li>
         </ol>
       </nav>
 
       {/* Header Banner */}
-      <section className="bg-gradient-to-br from-stone-950 via-amber-950 to-stone-900 text-white rounded-3xl p-6 sm:p-8 mb-8 border border-amber-900/60 shadow-xl">
+      <section className="bg-gradient-to-br from-stone-950 via-amber-950 to-stone-900 text-white rounded-3xl p-6 sm:p-8 mb-6 border border-amber-900/60 shadow-xl">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 bg-amber-900/60 border border-amber-600/40 text-amber-200 text-xs px-3.5 py-1 rounded-full mb-3">
               <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-              PostgreSQL 18 & Prisma ORM 7 • {items.length} Wilayah Ulayat Terdata
+              PostgreSQL 18 &amp; Prisma ORM 7 • {items.length} Wilayah Ulayat Terdata
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-2">
               Daftar Wilayah Ulayat Adat Mimika
             </h1>
             <p className="text-xs sm:text-sm text-stone-300 max-w-2xl leading-relaxed">
               Seluruh rekaman hamparan tanah ulayat dan kesaksian batas alam tersimpan secara persisten pada basis data PostgreSQL 18.
+            </p>
+            <p className="mt-3 inline-block rounded-lg bg-stone-900/80 border border-amber-700/40 px-3 py-1 text-xs font-mono text-amber-200">
+              Data diambil pukul {pukul} WIB
             </p>
           </div>
 
@@ -52,7 +59,20 @@ export default async function HalamanKatalog() {
         </div>
       </section>
 
-      {/* Grid Daftar Item dari PostgreSQL */}
+      {/* Kartu Cuaca di dalam batas Suspense sendiri (streaming & kondisi sebagian) */}
+      <div className="mb-8">
+        <Suspense
+          fallback={
+            <p className="rounded-xl border border-stone-200 bg-white p-3.5 text-sm text-stone-600">
+              Memuat suhu wilayah Mimika…
+            </p>
+          }
+        >
+          <KartuCuaca />
+        </Suspense>
+      </div>
+
+      {/* Grid Daftar Item dari Cache Components */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {items.map((item) => (
           <div
@@ -79,13 +99,17 @@ export default async function HalamanKatalog() {
 
               <div className="text-xs text-stone-500 space-y-1 border-t border-stone-100 pt-3 mb-4">
                 <div>
-                  <span className="font-semibold text-stone-700">Distrik:</span> {item.distrik}
+                  <span className="font-semibold text-stone-700">Distrik:</span>{" "}
+                  {item.distrik}
                 </div>
                 <div>
-                  <span className="font-semibold text-stone-700">Luas:</span> {item.luasHektar} Ha
+                  <span className="font-semibold text-stone-700">Luas:</span>{" "}
+                  {item.luasHektar} Ha
                 </div>
                 <div>
-                  <span className="font-semibold text-stone-700">Ulasan Saksi:</span>{" "}
+                  <span className="font-semibold text-stone-700">
+                    Ulasan Saksi:
+                  </span>{" "}
                   <span className="font-bold text-amber-800">
                     {item.ulasan?.length || 0} kesaksian
                   </span>
@@ -97,7 +121,7 @@ export default async function HalamanKatalog() {
               href={`/katalog/${item.id}`}
               className="w-full text-center py-2 px-4 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-semibold transition"
             >
-              Buka Berkas & Kesaksian &rarr;
+              Buka Berkas &amp; Kesaksian &rarr;
             </Link>
           </div>
         ))}

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { mockClaims } from "@/data/mockClaims";
-import { sha256File, sha256Text, compareHashes } from "@/lib/crypto";
+import { sha256File } from "@/lib/crypto";
 
 export default function VerifikasiPage() {
   const [file, setFile] = useState<File | null>(null);

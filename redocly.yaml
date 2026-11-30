@@ -1,5 +1,7 @@
 extends:
   - recommended
 rules:
-  # Server lokal dipakai selama praktikum Modul 8
+  # Server lokal dipakai selama praktikum Modul 8-9
   no-server-example.com: off
+  # Endpoint tanpa parameter klien (seperti GET /cuaca) hanya mengembalikan 200 dan 503
+  operation-4xx-response: off
