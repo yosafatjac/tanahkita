@@ -2,7 +2,8 @@
 
 * **Nama/NIM**     : Yosafat Jacobus / 105224016
 * **Repositori**   : [https://github.com/yosafatjac/tanahkita](https://github.com/yosafatjac/tanahkita)
-* **Branch kerja** : `praktikum/modul-09`
+* **Branch kerja** : `praktikum/modul-09` (digabungkan ke `main`)
+* **Pull request** : [https://github.com/yosafatjac/tanahkita/pull/19](https://github.com/yosafatjac/tanahkita/pull/19) (`MERGED`)
 * **Produk**       : **TanahKita** — Sistem Pencatatan dan Pembuktian Penguasaan Tanah Adat Papua (Kabupaten Mimika)
 
 ---
@@ -23,8 +24,8 @@ Variabel lingkungan disimpan tanpa awalan `NEXT_PUBLIC_` agar hanya dapat dibaca
 DATABASE_URL=
 CUACA_API_URL=
 CUACA_API_KEY=
-DEMO_EMAIL=tetua@tanahkita.id
-DEMO_KATA_SANDI=rahasia-tetua-123
+DEMO_EMAIL=
+DEMO_KATA_SANDI=
 ```
 
 ### C. Batas Waktu, Validasi Zod, dan Fallback (`src/lib/eksternal/cuaca.ts`)
@@ -82,7 +83,7 @@ Fungsi pembantu data bersama ditempatkan pada [src/lib/layanan/item.ts](../../Pe
 | Data Produk **TanahKita** | Kategori Data | Masuk Cache Bersama? | Profil `cacheLife` | Nama `cacheTag` | Fungsi Pembatalan Setelah Mutasi |
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | **Daftar katalog wilayah ulayat publik** (`daftarItemPublik()` pada `/katalog` & ringkasan `/`) | **Bersama** | **Ya** (`"use cache"`) | `"hours"` *(stale 5m, revalidate 1h, expire 1d)* | `"item"` | `revalidateTag("item", "max")` pada Route Handler `POST`, `PATCH`, `DELETE` |
-| **Detail wilayah ulayat & ulasan saksi pada `/katalog/[id]`** | **Bersama** *(dibaca per `id`)* | Opsional / per segmen | `"hours"` / `"minutes"` | `"item"`, `"item-${id}"`, `"ulasan-${itemId}"` | `revalidateTag("item", "max")` / `revalidatePath("/katalog")` |
+| **Detail wilayah ulayat & ulasan saksi pada `/katalog/[id]`** (`ambilItem(id)`) | **Campuran** *(data publik + kontrol aksi RBAC)* | **Tidak** *(dirender per permintaan di dalam batas `katalog/[id]/loading.tsx`)* | — | — | `revalidatePath("/katalog/${id}")` & `revalidatePath("/katalog")` |
 | **Sesi autentikasi & peran pengguna** (`ambilSesi()` dari cookie `HttpOnly` `sesi`) | **Per pengguna** | **Tidak** | — | — | Dibaca saat permintaan (di luar cache bersama) |
 | **Kontrol hak akses personal RBAC/ABAC** (hak sunting/hapus ulasan saksi & form tambah) | **Per pengguna** | **Tidak** | — | — | Dievaluasi per permintaan berdasarkan sesi aktif |
 | **Suhu terkini Kabupaten Mimika** (`KartuCuaca` & `GET /api/v1/cuaca`) | **Dinamis *real-time*** | **Tidak** | — (`no-store`) | — | Dirender per permintaan di dalam `<Suspense>` (`await connection()`) |
@@ -91,12 +92,13 @@ Fungsi pembantu data bersama ditempatkan pada [src/lib/layanan/item.ts](../../Pe
 
 Pengamatan dilakukan pada server Next.js 16.4 tanpa mengubah berkas kode agar *cache* tidak terhapus oleh *Fast Refresh*:
 
-| Tahap Pengamatan | Aksi yang Dilakukan | Tampilan `"Data diambil pukul ... WIB"` | Perilaku yang Teramati |
+| Pengamatan | Aksi yang Dilakukan | Tampilan `"Data diambil pukul ... WIB"` | Perilaku yang Teramati |
 | :---: | :--- | :---: | :--- |
-| **1** | Buka `http://localhost:3000/katalog` (muat awal #1, #2, dan #3 berturut-turut) | **`11.38.12 WIB`** *(tetap sama 3×)* | Katalog disajikan langsung dari *Cache Components* tanpa menjalankan ulang kueri Prisma pada setiap muat ulang. |
-| **2** | Kirim `PATCH /api/v1/item/1` (`{"judul":"Kawasan Ulayat Lembah Nemangkawi (Diperbarui)"}`) → `200 OK` | — | Handler memanggil `revalidateTag("item", "max")`, menandai entri bertag `"item"` sebagai basi (*stale*). |
-| **3** | Muat ulang `/katalog` **pertama kali** sesudah `PATCH` | **`11.38.12 WIB`** *(masih data lama)* | Sesuai pola *stale-while-revalidate* profil `'max'`, pengunjung langsung menerima data lama tanpa menunggu sambil Next.js mengambil ulang data baru di latar belakang. |
-| **4** | Muat ulang `/katalog` **kedua kali** sesudah `PATCH` | **`11.38.57 WIB`** *(waktu & judul baru tampil)* | Entri *cache* telah selesai diperbarui di latar belakang; judul baru dan waktu pengambilan baru (`11.38.57 WIB`) tampil konsisten. |
+| **Waktu 1** | Buka `http://localhost:3000/katalog` (muat awal #1) | **`11.38.12 WIB`** | *Cache* terisi pertama kali melalui `daftarItemPublik()` dengan tag `"item"`. |
+| **Waktu 2** | Muat ulang `/katalog` ke-#2 dan ke-#3 berturut-turut sebelum mutasi | **`11.38.12 WIB`** *(tetap sama)* | Katalog disajikan langsung dari *Cache Components* tanpa menjalankan ulang kueri Prisma pada setiap muat ulang. |
+| *Mutasi* | Kirim `PATCH /api/v1/item/1` (`{"judul":"Kawasan Ulayat Lembah Nemangkawi (Diperbarui)"}`) → `200 OK` | — | Handler memanggil `revalidateTag("item", "max")`, menandai entri bertag `"item"` sebagai basi (*stale*). |
+| **Waktu 3** | Muat ulang `/katalog` **pertama kali** sesudah `PATCH` | **`11.38.12 WIB`** *(masih data lama)* | Sesuai pola *stale-while-revalidate* profil `"max"`, pengunjung langsung menerima data lama tanpa menunggu sambil Next.js mengambil ulang data baru di latar belakang. |
+| **Waktu 4** | Muat ulang `/katalog` **kedua kali** sesudah `PATCH` | **`11.38.57 WIB`** *(waktu & judul baru tampil)* | Entri *cache* telah selesai diperbarui di latar belakang; judul baru dan waktu pengambilan baru (`11.38.57 WIB`) tampil konsisten. |
 
 *(Setelah pengamatan selesai, judul Item #1 dikembalikan ke `"Kawasan Ulayat Lembah Nemangkawi"` melalui `PATCH`.)*
 
@@ -107,7 +109,7 @@ Pengamatan dilakukan pada server Next.js 16.4 tanpa mengubah berkas kode agar *c
 Seluruh tiga kondisi antarmuka yang diwajibkan pada `/katalog` (ditambah kondisi normal saat layanan cuaca aktif) telah diuji dan didokumentasikan:
 
 ### A. Kondisi Memuat (`src/app/katalog/loading.tsx`)
-Kerangka halaman (*skeleton*) dengan `role="status"` dan `animate-pulse` tampil membungkus segmen selama halaman menunggu data:
+Kerangka halaman (*skeleton*) dengan `role="status"`, `aria-busy="true"`, teks `sr-only` *"Memuat katalog…"*, dan `animate-pulse` tampil menyerupai tata letak grid 3 kolom katalog selama segmen menunggu data (pembungkus memakai `<div>` karena `src/app/layout.tsx` sudah menyediakan elemen `<main id="konten-utama">`):
 
 ![Kondisi Memuat (Skeleton loading.tsx pada Segmen Katalog)](./screenshoot/modul-09/01_kondisi_memuat_loading.png)
 
@@ -119,7 +121,7 @@ Saat `CUACA_API_URL` diarahkan ke `https://api.open-meteo.invalid/v1/forecast`, 
 *(Pembanding kondisi normal saat Open-Meteo aktif menampilkan suhu `29 °C` beserta waktu cache `Data diambil pukul 11.38.59 WIB`: [04_katalog_cuaca_aktif.png](./screenshoot/modul-09/04_katalog_cuaca_aktif.png).)*
 
 ### C. Kondisi Galat (`src/app/katalog/error.tsx` dengan Tombol `Coba lagi`)
-Saat disimulasikan galat tak terduga `throw new Error("uji error.tsx")` pada `HalamanKatalog`, batas galat Client Component `error.tsx` menangkapnya dengan `role="alert"`, menyamarkan pesan internal di mode produksi menggunakan `Kode Digest`, dan menyediakan tombol **`Coba lagi`** (`retry()`):
+Saat disimulasikan galat tak terduga `throw new Error("uji error.tsx")` pada `HalamanKatalog`, batas galat Client Component [error.tsx](../../Pengembangan%20Aplikasi%20Web/src/app/katalog/error.tsx) menangkapnya dengan `role="alert"`, mencatat `console.error("galat katalog", error.digest)` di dalam `useEffect`, menampilkan `Kode Digest` (`2939068921`) bersama pesan aman *"Periksa koneksi Anda, lalu coba lagi."*, serta menyediakan tombol **`Coba lagi`** yang memanggil `retry()` *(tangkapan layar mode produksi `next start` di bawah memperlihatkan penyamaran otomatis pesan internal oleh Next.js menjadi galat generik React `#441` + `Kode Digest: 2939068921` sebelum teks pesan disederhanakan)*:
 
 ![Kondisi Galat — Batas error.tsx Menampilkan Kode Digest dan Tombol Coba Lagi](./screenshoot/modul-09/03_kondisi_galat_error_tsx.png)
 
@@ -176,7 +178,7 @@ docs/api/openapi.yaml: validated in 23ms
 Woohoo! Your API description is valid. 🎉
 ```
 
-* **Tautan Koleksi Uji Manual yang Diperbarui:** [docs/api/bruno/](../api/bruno/) (ditambahkan [09-cuaca-200.bru](../api/bruno/09-cuaca-200.bru) untuk `GET /api/v1/cuaca` beserta asersi `200` dan `Cache-Control: no-store`).
+* **Tautan Koleksi Uji API (Bruno — padanan koleksi Postman pada Modul 8 & 9):** [docs/api/bruno/](../api/bruno/) (ditambahkan [09-cuaca-200.bru](../api/bruno/09-cuaca-200.bru) untuk `GET /api/v1/cuaca` beserta asersi `200` dan `Cache-Control: no-store`).
 * **Spesifikasi & Dokumentasi HTML OpenAPI Terbarui (7 Operasi):** [docs/api/openapi.yaml](../api/openapi.yaml) dan [docs/api/index.html](../api/index.html).
 
 ### C. Bukti Uji Mutasi (Pemeriksaan Mutu Uji)
@@ -211,11 +213,12 @@ Kegagalan eksplisit `expected 400 to be 422` membuktikan bahwa uji benar-benar m
 3. **Pemilihan `revalidateTag("item", "max")` Dibanding `{ expire: 0 }` atau `updateTag`:**
    * `updateTag("item")` hanya tersedia di dalam *Server Action* sehingga tidak dapat dipanggil dari Route Handler REST API (`/api/v1/item*`).
    * Pada Route Handler, `revalidateTag("item", "max")` menerapkan semantik **`stale-while-revalidate` (RFC 9111)**: sebagaimana terbukti pada pengamatan Bagian 2C, muat ulang pertama setelah `PATCH` langsung menyajikan respons cepat (`11.38.12 WIB`) tanpa menahan koneksi pengunjung sementara server menyegarkan *cache* di latar belakang untuk pengunjung berikutnya (`11.38.57 WIB`). Opsi `{ expire: 0 }` dicadangkan hanya bila penghapusan darurat menuntut data lama hilang seketika dengan konsekuensi permintaan berikutnya harus menunggu kueri database selesai.
-4. **Pemilihan Empat Teknik Tiruan pada Vitest:**
-   * **`vi.stubGlobal("fetch", vi.fn(...))`** digunakan khusus pada `tests/eksternal/cuaca.test.ts` karena yang sedang diuji adalah logika internal `ambilCuaca()` (penyusunan query URL Open-Meteo, `AbortSignal.timeout(3000)`, pemeriksaan `res.ok`, dan `SkemaCuaca.safeParse`) sehingga yang perlu ditiru hanya lapisan jaringan global `fetch`.
-   * **`vi.mock("@/lib/eksternal/cuaca", ...)`** digunakan pada `tests/api/cuaca.test.ts` agar pengujian Route Handler fokus memverifikasi pemetaan hasil `Cuaca | null` ke status HTTP `200` (`no-store`) atau `503` (`application/problem+json`) tanpa mengulang detail parsing JSON Open-Meteo.
-   * **`vi.mock("next/cache", ...)`** menggantikan fungsi runtime Next.js sekaligus memungkinkan asersi `expect(revalidateTag).toHaveBeenCalledWith("item", "max")` pada mutasi berhasil dan `not.toHaveBeenCalled()` pada mutasi gagal.
-   * **`vi.mock("server-only", () => ({}))`** memungkinkan berkas uji di lingkungan Node.js mengimpor `ambilCuaca` maupun `prisma` yang dilindungi paket `server-only`.
+4. **Pemilihan Empat Teknik Tiruan pada Vitest (`vi.mock` vs. `vi.stubGlobal`):**
+   * **`vi.stubGlobal("fetch", vi.fn(...))`** mengganti API global bawaan runtime (`globalThis.fetch`) pada `tests/eksternal/cuaca.test.ts` (dan otomatis dipulihkan oleh `unstubGlobals: true`) agar pengujian bisa memeriksa logika internal `ambilCuaca()` (penyusunan query URL Open-Meteo, `AbortSignal.timeout(3000)`, pemeriksaan `res.ok`, dan `SkemaCuaca.safeParse`) tanpa menyentuh jaringan internet.
+   * **`vi.mock("@/lib/eksternal/cuaca", ...)`** mengganti seluruh modul impor aplikasi pada `tests/api/cuaca.test.ts` agar pengujian Route Handler fokus memverifikasi pemetaan hasil `Cuaca | null` ke status HTTP `200` (`no-store`) atau `503` (`application/problem+json`) tanpa mengulang detail parsing JSON Open-Meteo.
+   * **`vi.mock("next/cache", ...)`** menggantikan modul runtime Next.js sekaligus memungkinkan asersi `expect(revalidateTag).toHaveBeenCalledWith("item", "max")` pada mutasi berhasil dan `not.toHaveBeenCalled()` pada mutasi gagal.
+   * **`vi.mock("server-only", () => ({}))`** menonaktifkan penjaga impor `server-only` di lingkungan Node.js Vitest agar berkas uji dapat mengimpor `ambilCuaca` dan `prisma`.
+   * **Alasan tidak memanggil layanan eksternal asli saat uji otomatis:** Panggilan internet asli membuat hasil uji tidak deterministik (bisa gagal karena jaringan kampus/gangguan Open-Meteo), lambat, tidak bisa mereproduksi galat `503`/`TimeoutError`/perubahan skema secara terkendali, dan berisiko menghabiskan kuota *rate limit* penyedia. Untuk mencegah kebocoran panggilan asli, `.env.test` secara sengaja menetapkan `CUACA_API_URL=https://api.open-meteo.invalid/v1/forecast` (RFC 6761).
 
 ---
 
@@ -235,12 +238,14 @@ Kegagalan eksplisit `expected 400 to be 422` membuktikan bahwa uji benar-benar m
 ## 7. Catatan Pemanfaatan AI
 
 * **Alat yang digunakan:** Antigravity AI Coding Assistant (Google DeepMind) pada Antigravity IDE.
-* **Perintah utama:**
-  1. Meningkatkan proyek `Pengembangan Aplikasi Web/` ke Next.js `16.4.6` & Vitest `5.1.2` di SSD eksternal serta menyiapkan database uji `produk_test` dan `.env.test`.
-  2. Mengimplementasikan `src/lib/eksternal/cuaca.ts` (Open-Meteo koordinat Kabupaten Mimika), Route Handler `GET /api/v1/cuaca`, pembaruan `docs/api/openapi.yaml`, `Cache Components` (`src/lib/layanan/item.ts` + `revalidateTag("item", "max")`), serta `KartuCuaca.tsx` di dalam `<Suspense>`.
-  3. Menyusun 4 berkas uji Vitest (22 pengujian mencakup seluruh 7 operasi API dan 4 skenario tiruan Open-Meteo), menjalankan uji mutasi, serta merapikan `docs/praktikum/modul-09.md`.
+* **Perintah utama per bagian:**
+  1. **Persiapan:** Meningkatkan proyek `Pengembangan Aplikasi Web/` ke Next.js `16.4.6` & Vitest `5.1.2` di SSD eksternal, memasang `server-only`, `vite-tsconfig-paths`, dan `dotenv-cli`, serta menyiapkan basis data uji `produk_test` dan `.env.test` (diabaikan `.gitignore`).
+  2. **Bagian 1 (Layanan Eksternal):** Mengimplementasikan `src/lib/eksternal/cuaca.ts` (Open-Meteo koordinat Kabupaten Mimika dengan `AbortSignal.timeout(3000)`, `res.ok`, validasi Zod `safeParse`, fallback `null`), Route Handler `GET /api/v1/cuaca`, pembaruan `docs/api/openapi.yaml`, serta verifikasi `curl -i` (`200` dan `503`).
+  3. **Bagian 2 (Cache Components & Revalidasi):** Mengaktifkan `cacheComponents: true` & `partialPrefetching: true` di `next.config.ts`, membuat `daftarItemPublik()` (`"use cache"`, `cacheLife("hours")`, `cacheTag("item")`), menampilkan stempel `"Data diambil pukul ... WIB"` di `/katalog`, dan menambahkan `revalidateTag("item", "max")` pada Route Handler `POST`/`PATCH`/`DELETE`.
+  4. **Bagian 3 (Kondisi Antarmuka):** Memasang `KartuCuaca` di dalam `<Suspense>` sendiri, menyempurnakan `loading.tsx` (`aria-busy="true"`, `sr-only`) dan `error.tsx` (`useEffect` logging `error.digest`, pesan ramah pengguna, tombol `Coba lagi`), serta menguji ketiga kondisi UI.
+  5. **Bagian 4 & 5 (Pengujian Vitest & Uji Mutasi):** Menyusun `vitest.config.mts` dan 4 berkas uji (22 pengujian mencakup seluruh 7 operasi API dan 4 skenario tiruan Open-Meteo), menjalankan uji mutasi `422 -> 400`, serta menyusun dan mengaudit `docs/praktikum/modul-09.md` terhadap panduan Modul 9.
 * **Bagian yang digunakan dan disesuaikan:**
-  * Koordinat cuaca disesuaikan ke Kabupaten Mimika (`-4.55, 136.89`, zona waktu `Asia/Jayapura`), `daftarItemPublik()` menyertakan relasi `ulasan` agar kartu katalog tetap menampilkan jumlah kesaksian saksi adat, serta pengujian diperluas dari contoh modul menjadi **22 kasus uji** yang mencakup pula `GET /api/v1/item/{id}/ulasan` dan konflik `409` (`P2002` & relasi `Ulasan`).
+  * Koordinat cuaca disesuaikan ke Kabupaten Mimika (`-4.55, 136.89`, zona waktu `Asia/Jayapura`), `daftarItemPublik()` menyertakan relasi `ulasan` agar kartu katalog tetap menampilkan jumlah kesaksian saksi adat, `loading.tsx` dan `error.tsx` memakai elemen `<div>` agar tidak menumpuk `<main>` di dalam `RootLayout`, `.env.example` dibersihkan dari nilai kredensial demo, serta pengujian diperluas dari contoh modul menjadi **22 kasus uji** yang mencakup pula `GET /api/v1/item/{id}/ulasan` dan konflik `409` (`P2002` & relasi `Ulasan`).
 * **Cara memverifikasi secara mandiri:**
   1. Menjalankan `npm run test:run` (`4 passed` berkas uji, `22 passed` skenario uji dalam `894ms`) dan memastikan jumlah data di DB pengembangan tetap utuh (`6` item seed).
   2. Merusak sementara status `422` menjadi `400` di `src/lib/api/problem.ts` dan memverifikasi Vitest gagal dengan `AssertionError: expected 400 to be 422`, lalu mengembalikannya.

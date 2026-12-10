@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 
 export default function ErrorKatalog({
   error,
@@ -13,6 +13,10 @@ export default function ErrorKatalog({
 }) {
   const handleRetry = retry ?? reset ?? (() => window.location.reload());
 
+  useEffect(() => {
+    console.error("galat katalog", error.digest);
+  }, [error]);
+
   return (
     <div
       role="alert"
@@ -22,10 +26,10 @@ export default function ErrorKatalog({
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 text-red-700 font-bold">
           !
         </span>
-        <h2 className="text-xl font-bold">Gagal memuat katalog wilayah ulayat</h2>
+        <h2 className="text-xl font-bold">Katalog gagal dimuat</h2>
       </div>
-      <p className="text-sm text-red-800 mb-2">
-        <strong>Pesan Galat:</strong> {error.message}
+      <p className="text-sm text-red-800 mb-3">
+        Periksa koneksi Anda, lalu coba lagi.
       </p>
       {error.digest && (
         <p className="text-xs font-mono text-red-600 mb-4 bg-red-100/60 p-2 rounded-lg">
