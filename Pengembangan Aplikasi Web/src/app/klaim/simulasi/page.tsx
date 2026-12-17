@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import HashViewer from "../../components/HashViewer";
+import HashViewer from "@/components/HashViewer";
 import { sha256File, sha256Text } from "@/lib/crypto";
 
 interface FormData {

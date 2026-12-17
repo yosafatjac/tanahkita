@@ -1,0 +1,16 @@
+meta {
+  name: 10 - GET Daftar Pengguna Tanpa Sesi (401 Problem Details)
+  type: http
+  seq: 10
+}
+
+get {
+  url: http://localhost:3000/api/v1/pengguna
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 401
+  res.headers['content-type']: contains application/problem+json
+}

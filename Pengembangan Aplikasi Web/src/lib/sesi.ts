@@ -1,11 +1,13 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { auth } from "@/lib/auth";
 
 const NAMA_COOKIE_SESI = "sesi";
 const NAMA_COOKIE_ALIAS = "tanahkita_sesi_tetua";
-const DELAPAN_JAM = 60 * 60 * 8; // 28.800 detik (8 jam sesuai Tabel 3 Modul 5)
+const DELAPAN_JAM = 60 * 60 * 8;
 
 export interface DataSesi {
+  id?: string;
   email: string;
   nama: string;
   peran: "Tetua Adat" | "Verifikator Adat" | "Pemohon Adat";
@@ -13,11 +15,35 @@ export interface DataSesi {
   kedaluwarsa: number;
 }
 
-// Penyimpanan sementara di memori pada globalThis agar bertahan saat Fast Refresh
 const g = globalThis as unknown as { sesiTiruan?: Map<string, DataSesi> };
 const penyimpanan = (g.sesiTiruan ??= new Map<string, DataSesi>());
 
+function kePeranAdat(
+  role?: string | null,
+): "Tetua Adat" | "Verifikator Adat" | "Pemohon Adat" {
+  if (role === "ADMIN") return "Tetua Adat";
+  if (role === "VERIFIKATOR") return "Verifikator Adat";
+  return "Pemohon Adat";
+}
+
 export async function ambilSesi(): Promise<DataSesi | null> {
+  // Utamakan sesi Better Auth dari basis data PostgreSQL (Modul 10)
+  try {
+    const sesiAuth = await auth.api.getSession({ headers: await headers() });
+    if (sesiAuth) {
+      return {
+        id: sesiAuth.user.id,
+        email: sesiAuth.user.email,
+        nama: sesiAuth.user.name,
+        peran: kePeranAdat(sesiAuth.user.role),
+        marga: "Masyarakat Adat Mimika",
+        kedaluwarsa: new Date(sesiAuth.session.expiresAt).getTime(),
+      };
+    }
+  } catch {
+    // Fallback bila dipanggil di luar konteks header standar
+  }
+
   const cookieStore = await cookies();
   const id =
     cookieStore.get(NAMA_COOKIE_SESI)?.value ||
@@ -34,11 +60,10 @@ export async function ambilSesi(): Promise<DataSesi | null> {
   return sesi;
 }
 
-// Alias sesuai konvensi modul praktikum
 export const bacaSesi = ambilSesi;
 
 export async function buatSesi(
-  data: Omit<DataSesi, "kedaluwarsa">
+  data: Omit<DataSesi, "kedaluwarsa">,
 ): Promise<void> {
   const id = crypto.randomUUID();
   const sesiLengkap: DataSesi = {

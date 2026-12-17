@@ -4,13 +4,14 @@ import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import CryptoExplainerModal from "@/components/CryptoExplainerModal";
 import TautanNav, { type Tautan } from "@/components/TautanNav";
+import { TombolKeluar } from "@/components/TombolKeluar";
 
 const TAUTAN_UTAMA: Tautan[] = [
   { href: "/", label: "Beranda" },
   { href: "/katalog", label: "Katalog [id]" },
-  { href: "/tentang", label: "Tentang" },
+  { href: "/dasbor", label: "Dasbor" },
   { href: "/verifikasi", label: "Uji Hash" },
-  { href: "/edukasi", label: "Hukum & Kripto" },
+  { href: "/masuk", label: "Masuk" },
 ];
 
 export default function Navbar() {
@@ -86,9 +87,11 @@ export default function Navbar() {
                 <span>Cara Kerja Kripto</span>
               </button>
 
+              <TombolKeluar />
+
               <Link
-                href="/daftar"
-                className="ml-2 px-3.5 py-2 rounded-md text-sm font-semibold bg-amber-800 text-white hover:bg-amber-700 focus:outline-none focus:ring-2 focus:ring-amber-400 transition-colors shadow-sm"
+                href="/katalog/tambah"
+                className="ml-1 px-3.5 py-2 rounded-md text-sm font-semibold bg-amber-800 text-white hover:bg-amber-700 focus:outline-none focus:ring-2 focus:ring-amber-400 transition-colors shadow-sm"
               >
                 + Daftarkan Klaim
               </Link>
@@ -144,7 +147,7 @@ export default function Navbar() {
             </Suspense>
             <div className="pt-2">
               <Link
-                href="/daftar"
+                href="/katalog/tambah"
                 onClick={() => setMobileMenuOpen(false)}
                 className="block text-center px-4 py-2.5 rounded-md text-base font-semibold bg-amber-800 text-white hover:bg-amber-700 shadow-sm"
               >

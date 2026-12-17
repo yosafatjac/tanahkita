@@ -6,6 +6,9 @@ vi.mock("next/cache", () => ({
   cacheLife: vi.fn(),
   cacheTag: vi.fn(),
 }));
+vi.mock("@/lib/dal", () => ({
+  ambilSesi: vi.fn().mockResolvedValue({ id: "uji-modul9", peran: "ADMIN" }),
+}));
 
 import { revalidateTag } from "next/cache";
 import { DELETE, GET, PATCH } from "@/app/api/v1/item/[id]/route";

@@ -2,8 +2,9 @@
 
 **Produk:** TanahKita (Sistem Pencatatan dan Pembuktian Penguasaan Tanah Adat Papua)  
 **Pengembang:** Yosafat Jacobus (NIM: 105224016)  
-**Mata Kuliah:** Pengembangan Aplikasi Web (CS5) — Milestone 1 (`v0.1`) & Milestone 2 (`v0.2`)  
+**Mata Kuliah:** Pengembangan Aplikasi Web (CS5) — Milestone 1 (`v0.1`), Milestone 2 (`v0.2`), & Modul 10 Autentikasi  
 **Milestone Tag:** `v0.1` & `v0.2`  
+**Pustaka Autentikasi (Modul 10):** `better-auth@1.7.30` (`prismaAdapter` PostgreSQL 18 + `scrypt` + sesi tabel `session`)  
 
 ---
 

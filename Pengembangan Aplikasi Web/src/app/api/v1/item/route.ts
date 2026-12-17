@@ -2,10 +2,13 @@ import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ambilSesi } from "@/lib/dal";
+import { boleh } from "@/lib/otorisasi";
+import { buatItemMilik } from "@/lib/layanan/item";
 import { bacaJson, galatValidasi, problem } from "@/lib/api/problem";
 import { skemaItemBaru, skemaKueriItem } from "@/lib/skema";
 
-// GET /api/v1/item?halaman=1&batas=10&kategori=HutanAdat
+// GET /api/v1/item?halaman=1&batas=10&kategori=HutanAdat (publik)
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const kueri = skemaKueriItem.safeParse(Object.fromEntries(searchParams));
@@ -32,8 +35,20 @@ export async function GET(request: Request) {
   return Response.json({ data, meta: { halaman, batas, total } });
 }
 
-// POST /api/v1/item
+// POST /api/v1/item (wajib sesi & izin item:buat; pemilikId diikat dari sesi DAL)
 export async function POST(request: Request) {
+  const p = await ambilSesi();
+  if (!p) {
+    return problem(401, "Unauthorized", {
+      detail: "Silakan masuk terlebih dahulu.",
+    });
+  }
+  if (!boleh(p, "item:buat")) {
+    return problem(403, "Forbidden", {
+      detail: "Peran Anda tidak memiliki izin ini.",
+    });
+  }
+
   const body = await bacaJson(request);
   if (!body.ok) return body.res; // 400: body bukan JSON valid
 
@@ -41,8 +56,8 @@ export async function POST(request: Request) {
   if (!hasil.success) return galatValidasi(hasil.error); // 422: gagal validasi Zod
 
   try {
-    const item = await prisma.item.create({ data: hasil.data });
-    revalidateTag("item", "max"); // tandai cache daftar item sebagai basi
+    const item = await buatItemMilik(p, hasil.data);
+    revalidateTag("item", "max");
     return Response.json(item, {
       status: 201,
       headers: { Location: `/api/v1/item/${item.id}` },
