@@ -38,6 +38,23 @@ from .password_security import (
     hash_password_argon2id,
     verify_password_argon2id,
 )
+from .asymmetric_keys import (
+    KeyStorageError,
+    KeyRegistryError,
+    UntrustedKeyError,
+    KeyRevokedError,
+    PublicKeyRecord,
+    TrustedKeyRegistry,
+    AsymmetricKeyLifecycleManager,
+    compute_public_key_fingerprint,
+)
+from .hybrid_envelope import (
+    build_hybrid_aad,
+    derive_hybrid_cek,
+    seal_and_sign_claim_envelope,
+    verify_envelope_signature_only,
+    verify_and_open_claim_envelope,
+)
 
 __all__ = [
     "hash_bytes",
@@ -67,4 +84,17 @@ __all__ = [
     "validate_password_nist",
     "hash_password_argon2id",
     "verify_password_argon2id",
+    "KeyStorageError",
+    "KeyRegistryError",
+    "UntrustedKeyError",
+    "KeyRevokedError",
+    "PublicKeyRecord",
+    "TrustedKeyRegistry",
+    "AsymmetricKeyLifecycleManager",
+    "compute_public_key_fingerprint",
+    "build_hybrid_aad",
+    "derive_hybrid_cek",
+    "seal_and_sign_claim_envelope",
+    "verify_envelope_signature_only",
+    "verify_and_open_claim_envelope",
 ]

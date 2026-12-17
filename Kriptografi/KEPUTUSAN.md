@@ -101,4 +101,102 @@ Apabila fungsi `encrypt_bytes_aead` salah diimplementasikan sehingga memakai non
 - **Keterbatasan `K1` dari Tugas 1 Kini Tertutup:** Manipulasi riwayat klaim oleh orang dalam tanpa kunci yang pada `v0.1` lolos saat rantai SHA-256 dihitung ulang, kini **ditolak sepenuhnya oleh `HMAC-SHA-256`** (dibuktikan pada `test_08_negative_insider_threat_k1_closed_and_no_side_effects`).
 - **Keterbatasan Baru `K2` pada `v0.2` (Kunci Simetris Bersama / *Shared Key*):**
   Karena `HMAC-SHA-256` menggunakan kunci simetris yang dipegang oleh server aplikasi, pihak yang memiliki akses ke kunci HMAC server masih dapat mengubah isi blok riwayat dan menandatangani ulang tag HMAC yang sah (didokumentasikan secara jujur melalui pengujian `@pytest.mark.xfail(strict=True)` pada `test_12_limitation_k2_shared_key_holder_forgery_xfail`). Dengan kata lain, MAC menjamin **integritas dan autentikasi asal**, tetapi **belum memberikan sifat nirsangkal (*non-repudiation*)**.
-- **Solusi pada Tugas 3:** Menambahkan **Tanda Tangan Digital Asimetris (`Ed25519`)** di mana kunci privat dipegang eksklusif oleh Tetua Adat dan server hanya menyimpan kunci publik (`public key`), sehingga server sekalipun tidak dapat memalsukan persetujuan batas wilayah adat.
+- **Solusi pada Tugas 3:** Menambahkan **Tanda Tangan Digital Asimetris (`Ed25519`)** dan **Enkripsi Hibrida (`X25519 + HKDF-SHA256 + AES-256-GCM`)** pada rilis **`v0.3`** di bawah ini.
+
+---
+
+## 5. Tugas 3 (`v0.3`): Alur Data Hibrida, Tabel Peran Kunci, & Verifikasi Keaslian Kunci Publik (Rubrik A1 & A2)
+
+### A. Diagram Alur Data Terintegrasi (`T1` + `T2` + `T3`)
+Setiap pengesahan dan pengiriman arsip batas ulayat menghubungkan ketiga tahap produk **TanahKita**:
+
+```mermaid
+flowchart LR
+    T1["Tugas 1 (hasher.py)\nSHA-256 Dokumen Bukti"] --> ENV
+    VAL["Tugas 2 (validator.py)\nAllowlist + Kanonis NFC"] --> ENV
+    REC["X25519 Publik Penerima\n(Verifikator BPN/Adat)"] --> ECDH["X25519 Ephemeral\nDiffie-Hellman (RFC 7748)"]
+    EPH["X25519 Ephemeral Baru\nPer Pengiriman"] --> ECDH
+    ECDH --> HKDF["HKDF-SHA256 (RFC 5869)\nTurunkan CEK 256-bit"]
+    AAD["AAD Kanonis v0.3\n(claim_id|marga|lokasi|signer|recipient)"] --> HKDF
+    ENV["Amplop JSON Kanonis"] --> AEAD["Tugas 2 (aead_archive.py)\nAES-256-GCM"]
+    HKDF -->|"CEK Sekali Pakai"| AEAD
+    AAD --> AEAD
+    AEAD -->|"nonce || ciphertext || tag"| SIGN["Ed25519 (RFC 8032 / FIPS 186-5)\nKunci Privat Tetua Adat"]
+    SIGN -->|"Amplop Bertanda Tangan (v0.3)"| VERIFY["Verifikator & Auditor Publik\nCek Keaslian via TrustedKeyRegistry"]
+```
+
+### B. Tabel Peran Kunci Produk TanahKita (`v0.3`)
+
+| Nama / ID Kunci | Algoritma & Standar | Pembuat (*Creator*) | Pemegang (*Holder*) | Tujuan Kriptografis | Tempat Penyimpanan & Izin |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`ed25519-tetua-*` (Privat)** | `Ed25519` (RFC 8032 / NIST FIPS 186-5) | Perangkat Tetua Adat via `AsymmetricKeyLifecycleManager` | **Eksklusif Tetua Adat** *(server tidak memegang)* | Menandatangani amplop persetujuan batas ulayat (sifat **nirsangkal**) | Di luar repo (`keystore_dir/<key_id>.pem`), format PKCS#8 PEM, izin ketat **`0600`** |
+| **`ed25519-tetua-*` (Publik)** | `Ed25519` (32 byte mentah) | Diturunkan dari kunci privat Tetua Adat | Server TanahKita, Verifikator BPN/Adat, & Auditor Publik | Memverifikasi tanda tangan digital amplop tanpa membuka ciphertext rahasia | `TrustedKeyRegistry` + sidik jari `SHA256:...` (*pinned fingerprint*) |
+| **`x25519-verifikator-*` (Privat)** | `X25519` (RFC 7748) | Sistem Verifikator via `AsymmetricKeyLifecycleManager` | **Eksklusif Verifikator Adat/BPN** | Menghitung *shared secret* ECDH bersama kunci ephemeral pengirim untuk dekripsi CEK | Di luar repo (`keystore_dir/<key_id>.pem`), izin ketat **`0600`** |
+| **`x25519-verifikator-*` (Publik)** | `X25519` (32 byte mentah) | Diturunkan dari kunci privat Verifikator | Pengirim & `TrustedKeyRegistry` | Menurunkan CEK sekali pakai agar hanya verifikator tujuan yang dapat membaca koordinat keramat | `TrustedKeyRegistry` + verifikasi sidik jari `SHA256:...` |
+| **Kunci Ephemeral `X25519`** | `X25519` (sekali pakai) | `seal_and_sign_claim_envelope` per transaksi | Hanya hidup di memori saat penyegelan; privatnya langsung dibuang | Menjamin *forward secrecy* per pengiriman & keunikan CEK | Kunci privat tidak pernah ditulis ke disk; kunci publik 32-B dibawa pada header amplop |
+| **`Master Key` & Sub-kunci `HKDF`** | `CSPRNG` + `HKDF-SHA256` + `AES-256-GCM` + `HMAC` | `key_manager.py` (Tugas 2) | Server / Layanan Arsip Internal | Autentikasi rantai riwayat `HMAC-SHA-256` & enkripsi arsip lokal `v0.2` | Di luar repo (variabel `TANAHKITA_MASTER_KEY_FILE`, izin **`0600`**) |
+
+### C. Verifikasi Keaslian Kunci Publik (*Public-Key Authenticity*)
+Kriptografi asimetris gagal bila penyerang bisa menyodorkan kunci publik palsu miliknya sendiri (*man-in-the-middle / key substitution*). Pada **TanahKita `v0.3`**:
+1. Setiap kunci publik didaftarkan ke `TrustedKeyRegistry` bersama identitas pemilik (`owner_id`), peran (`role`), status siklus hidup (`ACTIVE`/`ROTATED`/`REVOKED`), dan sidik jari **`SHA256:<hex>`** atas 32 byte kunci publik mentah (`compute_public_key_fingerprint`).
+2. Pemanggil `verify_public_key_authenticity()`, `seal_and_sign_claim_envelope()`, dan `verify_and_open_claim_envelope()` memeriksa kecocokan sidik jari dengan perbandingan waktu-konstan `hmac.compare_digest` (**pinned public key fingerprint**). Kunci tak terdaftar atau bersidik jari beda ditolak secara *fail-closed* dengan `UntrustedKeyError`, diverifikasi otomatis di `test_02_public_key_authenticity_fingerprint_pinning`.
+
+---
+
+## 6. Desain Fitur Keamanan Terintegrasi: Pengesahan & Pengiriman Arsip Nirsangkal (Rubrik B1)
+
+1. **Masalah & Pengguna:** Pada `v0.2`, admin server yang memegang kunci simetris `HMAC-SHA-256` secara teoritis masih dapat memodifikasi marga pada riwayat dan menghitung ulang tag yang valid (`K2` — belum ada sifat nirsangkal). Selain itu, pengiriman salinan bukti koordinat keramat kepada Verifikator BPN/Adat membutuhkan kerahasiaan *end-to-end* agar admin basis data sekalipun tidak dapat membacanya.
+2. **Ancaman yang Ditangani:**
+   * Pemalsuan persetujuan tetua adat oleh orang dalam/admin server (`THR-02` / `RSK-01`).
+   * Penyadapan isi koordinat keramat dan berita acara oleh server penyimpan atau pihak ketiga (`THR-05` / `RSK-05`).
+   * Pemindahan amplop antar-marga (*context swap*) dan pemakaian ulang kunci bocor.
+3. **Cara Kerja & Kombinasi Primitif:**
+   * **Sidik Jari (`SHA-256`):** Memastikan berkas PDF/teks kesaksian tidak berubah 1 bit pun.
+   * **Enkripsi Hibrida (`X25519` + `HKDF-SHA256` + `AES-256-GCM`):** Membungkus data tervalidasi + manifes SHA-256 dengan CEK 256-bit sekali pakai terikat `AAD` (`claim_id|marga|lokasi|signer|recipient`).
+   * **Tanda Tangan Digital (`Ed25519`):** Menandatangani metadata + `ciphertext_packet_hex` secara keseluruhan (*sign-after-encrypt*). Verifikasi tanda tangan dijalankan **lebih dahulu sebelum dekripsi** (`verify_envelope_signature_only` $\rightarrow$ lalu dekripsi), sehingga auditor publik pun dapat memverifikasi keabsahan pengesahan tetua adat tanpa perlu membuka data rahasia.
+4. **Asumsi Keamanan & Batas Eksplisit:**
+   * Sistem berasumsi kunci privat Tetua Adat dan Verifikator tetap terisolasi di perangkat/penyimpanan luar repo berizin `0600` dan pendaftaran awal sidik jari ke `TrustedKeyRegistry` dilakukan melalui saluran tatap muka musyawarah adat/luring yang tepercaya.
+   * Primitif klasik (`Ed25519`/`X25519`) tidak memberi perlindungan pasca-kuantum (*post-quantum*); jika suatu saat standar nasional mewajibkan PQC, modul `hybrid_envelope.py` dapat memperbarui komponen pertukaran kunci/tanda tangan secara modular.
+
+---
+
+## 7. Perbandingan Alternatif Keputusan Desain & Bukti Pengukuran Nyata (Rubrik B2)
+
+### A. Pemilihan Algoritma Tanda Tangan Digital & Pertukaran Kunci
+
+| Aspek Keputusan | Pilihan TanahKita (`v0.3`) | Alternatif 1 | Alternatif 2 | Alasan Pemilihan & Kriteria |
+| :--- | :--- | :--- | :--- | :--- |
+| **Tanda Tangan Digital** | **`Ed25519` (RFC 8032 / FIPS 186-5)** | `ECDSA P-256 (SHA-256)` | `RSA-PSS-2048 (SHA-256)` | 1) **Deterministik tanpa risiko RNG nonce:** `Ed25519` menurunkan nonce dari hash internal sehingga kebal terhadap kebocoran kunci privat akibat RNG lemah (tidak seperti ECDSA yang kunci privatnya bocor jika nonce `k` berulang).<br>2) **Ukuran ringkas & cepat:** Kunci publik `32 B` dan tanda tangan `64 B` jauh lebih hemat daripada `RSA-2048` (`256 B`), cocok untuk perangkat seluler warga di Mimika. |
+| **Enkripsi Asimetris / Pertukaran Kunci** | **`X25519` Ephemeral + `HKDF-SHA256` + `AES-256-GCM`** | `RSA-OAEP-2048` + `AES-256-GCM` | `HMAC-SHA-256` + `AES-256-GCM` Simetris (`v0.2`) | 1) **Forward Secrecy per pengiriman:** `X25519` ephemeral menghasilkan kunci sesi unik tiap transaksi tanpa mengekspos kunci statis untuk enkripsi berulang.<br>2) **Dekripsi jauh lebih cepat & modern:** Tidak rentan jebakan *padding* dan panjang pesan `RSA-OAEP`; menutup kelemahan kunci bersama `HMAC` (`K2`). |
+
+### B. Bukti Pengukuran Nyata di Mesin Lokal (MacBook Air M4, `pyca/cryptography`, rata-rata 100 iterasi)
+
+| Algoritma / Alur | Latensi Operasi 1 | Latensi Operasi 2 | Ukuran Kunci Publik / Tanda Tangan / Paket |
+| :--- | :---: | :---: | :---: |
+| **`Ed25519` (Dipilih)** | Sign: **`0.015 ms`** | Verify: **`0.035 ms`** | Kunci publik `32 B`, Signature **`64 B`** |
+| `ECDSA P-256` (Alternatif) | Sign: `0.040 ms` | Verify: `0.034 ms` | Kunci publik `65 B` (uncompressed), Signature `70 B` (DER) |
+| `RSA-PSS-2048` (Alternatif) | Sign: `0.331 ms` *(22x lebih lambat)* | Verify: `0.013 ms` | Kunci `256 B`, Signature **`256 B`** *(4x lebih besar)* |
+| **`X25519 + HKDF-SHA256` (Dipilih)** | Keygen + Exchange: **`0.036 ms`** | — | Ephemeral public key **`32 B`** |
+| `RSA-OAEP-2048` (Alternatif) | Wrap: `0.011 ms` | Unwrap/Decrypt: `0.322 ms` *(~9x lebih lambat)* | Wrapped CEK **`256 B`** *(8x lebih besar)* |
+
+### C. Konsekuensi Keputusan & Pemicu Evaluasi Ulang (*Re-evaluation Triggers*)
+* **Konsekuensi:** Aplikasi harus mengelola `TrustedKeyRegistry`, pemeriksaan sidik jari saat pendaftaran kunci baru, serta prosedur rotasi/pencabutan kunci bila perangkat tetua adat hilang. Format berkas kunci saat ini memakai PKCS#8 PEM tanpa *passphrase* di folder berizin `0600` (untuk otomatisasi pengujian & layanan); untuk produksi jangka panjang dapat ditingkatkan menjadi *passphrase-protected PEM* atau modul KMS/HSM perangkat keras.
+* **Pemicu Evaluasi Ulang:**
+  1. Kebijakan pemerintah/BPN mewajibkan sertifikat X.509 dari *Certificate Authority* nasional resmi (menggantikan *fingerprint pinning* lokal menjadi rantai sertifikat X.509).
+  2. Kebutuhan transisi **Post-Quantum Cryptography (PQC)** standar NIST (`ML-KEM` / `ML-DSA`) untuk arsip tanah adat dengan masa kerahasiaan $> 15$ tahun.
+  3. Penambahan kebutuhan otorisasi ganda (*2-of-3 multisignature*) dari beberapa tetua marga sebelum klaim sah.
+
+---
+
+## 8. Siklus Hidup Kunci & Penanganan Kunci Bocor (*Key Compromise*) (Rubrik B3)
+
+Modul [`Kriptografi/src/asymmetric_keys.py`](src/asymmetric_keys.py) mengimplementasikan seluruh 5 fase siklus hidup kunci secara teruji (`test_09` s.d. `test_11`):
+
+| Fase Siklus Hidup | Implementasi Teknis di `AsymmetricKeyLifecycleManager` | Perilaku Keamanan (*Fail-Closed*) |
+| :--- | :--- | :--- |
+| **1. Pembangkitan (*Generation*)** | `generate_ed25519_keypair()` & `generate_x25519_keypair()` | Memakai CSPRNG sistem operasi via `pyca/cryptography`; otomatis menghitung sidik jari `SHA256:...` dan mendaftarkan kunci ke `TrustedKeyRegistry` berstatus `ACTIVE`. |
+| **2. Penyimpanan (*Storage*)** | `_save_private_key_pem()` & `__init__()` | Menolak konstruksi jika `keystore_dir` berada di dalam repositori (`KeyStorageError`); mengunci folder `0700` dan berkas `.pem` `0600`, serta menolak memuat kunci bila izin diubah ke `0644`. |
+| **3. Rotasi (*Rotation*)** | `rotate_signing_key(old_key_id, new_key_id)` | Menandai kunci lama menjadi `ROTATED` (tetap dapat **memverifikasi** arsip historis, **ditolak** bila dipakai menandatangani arsip baru) lalu menerbitkan pasangan kunci baru berstatus `ACTIVE`. |
+| **4. Pencabutan (*Revocation*)** | `registry.revoke_key(key_id, reason)` | Menandai kunci sebagai `REVOKED` beserta stempel waktu UTC & alasan; seluruh operasi tanda tangan, enkripsi, maupun verifikasi historis terhadap kunci ini langsung melempar `KeyRevokedError`. |
+| **5. Pemusnahan (*Destruction*)** | `destroy_private_key(key_id)` | Menimpa isi berkas `.pem` dengan byte acak (`secrets.token_bytes`) lalu nol (`\x00`), mem-flush ke disk, baru menghapus berkas (`unlink()`). |
+| **Prosedur Darurat Kunci Bocor** | `handle_key_compromise(compromised_id, replacement_id)` | Menjalankan secara berurutan: **(1) `revoke_key` $\rightarrow$ (2) `destroy_private_key` $\rightarrow$ (3) pembangkitan kunci pengganti `ACTIVE`** dengan algoritma, pemilik, dan peran yang sama (`test_11`). |
