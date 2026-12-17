@@ -1,12 +1,13 @@
 # =============================================================================
-# TanahKita — Hardened Docker Compose Specification (Tag: sec-0.2 / v0.2)
+# TanahKita — Hardened Docker Compose Specification (Tag: sec-0.2 -> sec-0.3)
 # Controls Implemented:
-# 1. Non-root execution (`user: "1001:1001"` for app, `999:999` for postgres)
+# 1. Non-root execution (`user: "1001:1001"` for app, `70:70` for postgres)
 # 2. Read-only root filesystem (`read_only: true`) + bounded `tmpfs`
 # 3. Drop all Linux kernel capabilities (`cap_drop: [ALL]`)
 # 4. Block privilege escalation (`security_opt: ["no-new-privileges:true"]`)
 # 5. Internal network isolation (`internal: true` on backend network; neither
 #    app port 3000 nor db port 5432 is published to 0.0.0.0 on the host)
+# 6. Reverse proxy TLS 1.2/1.3 & HSTS (`security/config/Caddyfile`) + UTC log sync
 # =============================================================================
 
 services:
@@ -14,7 +15,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: tanahkita-web:sec-0.2
+    image: tanahkita-web:sec-0.3
     container_name: tanahkita-app
     restart: unless-stopped
     user: "1001:1001"
@@ -28,8 +29,10 @@ services:
       - no-new-privileges:true
     environment:
       NODE_ENV: production
+      TZ: UTC
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL wajib disetel melalui .env di host (chmod 600)}
       DEMO_EMAIL: ${DEMO_EMAIL:-tetua.magal@tanahkita.id}
+      TANAHKITA_SECURITY_LOG_FILE: /tmp/tanahkita-security.jsonl
     depends_on:
       db:
         condition: service_healthy
@@ -57,6 +60,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
+      TZ: UTC
       POSTGRES_DB: ${POSTGRES_DB:-produk}
       POSTGRES_USER: ${POSTGRES_USER:-tanahkita_app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib disetel di .env host}
@@ -78,12 +82,18 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
+      - /data:rw,noexec,nosuid,size=32m
+      - /config:rw,noexec,nosuid,size=16m
     cap_drop:
       - ALL
     cap_add:
       - NET_BIND_SERVICE
     security_opt:
       - no-new-privileges:true
+    environment:
+      TZ: UTC
+    volumes:
+      - ./security/config/Caddyfile:/etc/caddy/Caddyfile:ro
     ports:
       - "127.0.0.1:8443:8443"
     depends_on:

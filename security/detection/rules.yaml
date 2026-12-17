@@ -1,0 +1,63 @@
+# Aturan Deteksi Keamanan Terpusat — TanahKita (`sec-0.3`)
+# Format terstruktur untuk dievaluasi oleh `security/detection/detector.py`
+
+rules:
+  - id: DET-001
+    nama: Brute-Force Percobaan Login Berulang
+    severity: HIGH
+    sumber_log: tanahkita-web
+    event: login_gagal
+    group_by: source_ip
+    window_seconds: 60
+    threshold_raw: 2        # Sebelum tuning: memicu false positive saat warga lansia salah ketik 2x
+    threshold_tuned: 5      # Sesudah tuning: ambang 5 kegagalan dalam 60 detik dari IP yang sama
+    mitre_tactic: Credential Access (T1110)
+    risiko_terkait: RSK-02
+    playbook: security/playbooks/ir-01-compromised-account-idor.md
+
+  - id: DET-002
+    nama: Enumerasi IDOR & Akses Tidak Sah Berulang
+    severity: HIGH
+    sumber_log: tanahkita-web
+    event: akses_ditolak
+    rute_prefix:
+      - "PATCH /api/v1/item"
+      - "DELETE /api/v1/item"
+      - "POST /api/v1/item"
+    group_by: actor_or_ip
+    window_seconds: 120
+    threshold_raw: 1
+    threshold_tuned: 3      # Minimal 3 penolakan 401/404 berturut-turut dalam 2 menit
+    mitre_tactic: Discovery / Privilege Escalation (T1087)
+    risiko_terkait: RSK-03
+    playbook: security/playbooks/ir-01-compromised-account-idor.md
+
+  - id: DET-003
+    nama: Probing SQL Injection & Stored XSS pada Pencarian Publik
+    severity: CRITICAL
+    sumber_log: tanahkita-web
+    event: pencarian_mencurigakan
+    group_by: source_ip
+    window_seconds: 300
+    threshold_raw: 1
+    threshold_tuned: 1
+    # Setelah tuning: tetap mendeteksi pola SQLi/XSS nyata, namun mengecualikan teks wajar (mis. "Batas -- Sungai")
+    exclude_benign_dash_without_sql_keywords: true
+    mitre_tactic: Initial Access / Exploit Public-Facing Application (T1190)
+    risiko_terkait: RSK-01
+    playbook: security/playbooks/ir-02-db-tampering-ransomware-recovery.md
+
+  - id: DET-004
+    nama: Probing Endpoint Administrasi Pengguna (403 Forbidden)
+    severity: MEDIUM
+    sumber_log: tanahkita-web
+    event: akses_ditolak
+    rute_exact: "GET /api/v1/pengguna"
+    alasan_exact: "izin_ditolak"
+    group_by: actor_or_ip
+    window_seconds: 300
+    threshold_raw: 1
+    threshold_tuned: 2      # Minimal 2 percobaan eskalasi hak ke /api/v1/pengguna dalam 5 menit
+    mitre_tactic: Privilege Escalation (T1068)
+    risiko_terkait: RSK-03
+    playbook: security/playbooks/ir-01-compromised-account-idor.md

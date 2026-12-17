@@ -3,7 +3,7 @@
 **Mata Kuliah:** Keamanan Komputasi dan Siber (`052353` / `CS5-2026`)  
 **Dosen Pengampu:** Muhammad Fakhrul Safitra, S.Kom., M.Kom.  
 **Mahasiswa:** Yosafat Jacobus (`105224016`)  
-**Tag Rilis:** `sec-0.1` (Tugas 1) & `sec-0.2` (Tugas 2)
+**Tag Rilis:** `sec-0.1` (Tugas 1), `sec-0.2` (Tugas 2), & **`sec-0.3` (Tugas 3)**
 
 ---
 
@@ -41,3 +41,22 @@ Sesuai dengan **Kebijakan AI dan Etika Pengujian Keamanan** Universitas Pertamin
    - [`../.dockerignore`](../.dockerignore) — Eksklusi `.git`, `.env*`, `node_modules`, dan kunci rahasia dari *build context*.
    - [`../compose.yaml`](../compose.yaml) — Orkestrasi layanan dengan `read_only: true`, `tmpfs`, `cap_drop: [ALL]`, `no-new-privileges:true`, dan isolasi jaringan internal (`backend_net`).
    - [`../.github/dependabot.yml`](../.github/dependabot.yml) — Otomasi pembaruan dependensi `npm`, `pip`, dan `docker` dengan *cooldown* 7 hari untuk mitigasi serangan *supply chain*.
+
+### C. Tugas 3 — Jaringan & TLS, *Secrets* & Backup, Logging & Deteksi, serta *Incident Response* & BCP (Tag `sec-0.3`)
+1. **Keamanan Jaringan, Firewall, & TLS (*Checkpoint 1*):**
+   - [`firewall-rules.md`](./firewall-rules.md) — Kebijakan `ufw` *default deny incoming*, segmentasi jaringan Compose (`tanahkita_internal` + `tanahkita_edge`), dan analisis sebelum-sesudah.
+   - [`scan-before.txt`](./scan-before.txt) & [`scan-after.txt`](./scan-after.txt) — Bukti nyata pemindaian `nmap` sebelum & sesudah isolasi (`3000/tcp` & `5432/tcp` tertutup di antarmuka eksternal `192.168.1.120`).
+   - [`config/Caddyfile`](./config/Caddyfile) & [`tls-check.txt`](./tls-check.txt) — Konfigurasi proxy Caddy terintegrasi `compose.yaml` & bukti `openssl s_client` (TLS 1.3 & TLS 1.2 lulus, TLS 1.1 ditolak, HSTS aktif).
+   - [`scripts/run-tls-proxy-demo.sh`](./scripts/run-tls-proxy-demo.sh) — Skrip demo lokal reverse proxy TLS 1.2/1.3 + HSTS tanpa Docker.
+2. **Klasifikasi Data, *Secrets*, & Backup-Restore (*Checkpoint 2*):**
+   - [`data-classification.md`](./data-classification.md) — Empat kelas data TanahKita (*Publik*, *Internal*, *Terbatas*, *Sangat Rahasia*) beserta aturan penyimpanan, transit, dan pemusnahan.
+   - [`secrets.md`](./secrets.md) & [`gitleaks.json`](./gitleaks.json) — Inventaris lokasi rahasia, prosedur rotasi & *key compromise*, serta bukti scan `gitleaks v8.30.1` atas 49 commit (**0 kebocoran**, `[]`).
+   - [`backup-restore.md`](./backup-restore.md) & [`scripts/backup-restore-test.sh`](./scripts/backup-restore-test.sh) — Jadwal backup 3-2-1 dan bukti uji `pg_dump`/`pg_restore` nyata ke PostgreSQL 18 (`0.414 detik`, paritas `100%` pada tabel `Item`, `Ulasan`, `user`).
+3. **Logging Terpusat, Aturan Deteksi, & Analisis Alert (*Checkpoint 3*):**
+   - [`detection/rules.yaml`](./detection/rules.yaml), [`detection/detector.py`](./detection/detector.py), & [`detection/simulate_attacks.py`](./detection/simulate_attacks.py) — 4 aturan deteksi (`DET-001`..`DET-004`) beserta skrip simulasi live untuk demo.
+   - [`alerts-analysis.md`](./alerts-analysis.md) — Arsitektur logging UTC tersinkron, pemilahan *True Positive* vs *False Positive* dari bukti log, dan hasil *rule tuning* (`2` FP turun menjadi `0` FP).
+4. **Tanggap Insiden, BCP, Gladi Tabletop, & Analisis Risiko Sebelum-Sesudah (*Checkpoint 4 & Bagian A.2*):**
+   - [`playbooks/ir-01-compromised-account-idor.md`](./playbooks/ir-01-compromised-account-idor.md) & [`playbooks/ir-02-db-tampering-ransomware-recovery.md`](./playbooks/ir-02-db-tampering-ransomware-recovery.md) — Dua playbook IR lengkap (peran, *decision point*, penahanan, dan pemulihan).
+   - [`bcp.md`](./bcp.md) — Rencana Keberlangsungan Bisnis (RTO $\le 30\text{ menit}$, RPO $\le 24\text{ jam}$, mode verifikasi luring `Kriptografi/`).
+   - [`tabletop-report.md`](./tabletop-report.md) — Laporan gladi tabletop (RTO terukur `22 menit`, 4 perbaikan konkret yang diterapkan).
+   - [`risk-register.md`](./risk-register.md#5-analisis-risiko-sebelum-vs-sesudah-pengujian-sec-01--sec-02--sec-03) — Evaluasi sebelum-vs-sesudah untuk `RSK-01` s.d. `RSK-05`.

@@ -1,0 +1,31 @@
+# =============================================================================
+# TanahKita — Hardened Reverse Proxy Caddyfile (Tag: sec-0.3)
+# Fungsi:
+# 1. Mengakhiri TLS khusus TLS 1.2 & TLS 1.3 (menonaktifkan TLS 1.0/1.1 & SSLv3)
+# 2. Menyematkan header HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy
+# 3. Menghapus header Server untuk mengurangi fingerprinting layanan
+# 4. Mencatat log akses terstruktur JSON dengan zona waktu UTC tersinkron
+# =============================================================================
+
+:8443 {
+	tls internal {
+		protocols tls1.2 tls1.3
+	}
+
+	log {
+		output stdout
+		format json {
+			time_format iso8601
+		}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	reverse_proxy app:3000
+}

@@ -1,0 +1,25 @@
+# TanahKita KKS Tugas 3 — Port Scan Sebelum Isolasi (scan-before.txt)
+# Waktu UTC: 2026-12-17T18:43:55Z
+$ nmap -sT -sV -p 22,80,443,3000,5432,8443 127.0.0.1
+Starting Nmap 7.99 ( https://nmap.org ) at 2026-12-18 01:43 +0700
+Nmap scan report for localhost (127.0.0.1)
+Host is up (0.000074s latency).
+
+PORT     STATE  SERVICE    VERSION
+22/tcp   closed ssh
+80/tcp   closed http
+443/tcp  closed https
+3000/tcp closed ppp
+5432/tcp open   postgresql PostgreSQL DB
+8443/tcp closed https-alt
+1 service unrecognized despite returning data. If you know the service/version, please submit the following fingerprint at https://nmap.org/cgi-bin/submit.cgi?new-service :
+SF-Port5432-TCP:V=7.99%I=7%D=12/18%Time=6B242D71%P=arm-apple-darwin25.3.0%
+SF:r(SMBProgNeg,90,"E\0\0\0\x8fSFATAL\0VFATAL\0C0A000\0Munsupported\x20fro
+SF:ntend\x20protocol\x2065363\.19778:\x20server\x20supports\x203\.0\x20to\
+SF:x203\.2\0Fbackend_startup\.c\0L737\0RProcessStartupPacket\0\0")%r(Kerbe
+SF:ros,90,"E\0\0\0\x8fSFATAL\0VFATAL\0C0A000\0Munsupported\x20frontend\x20
+SF:protocol\x2027265\.28208:\x20server\x20supports\x203\.0\x20to\x203\.2\0
+SF:Fbackend_startup\.c\0L737\0RProcessStartupPacket\0\0");
+
+Service detection performed. Please report any incorrect results at https://nmap.org/submit/ .
+Nmap done: 1 IP address (1 host up) scanned in 6.18 seconds

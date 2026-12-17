@@ -1,0 +1,31 @@
+# TanahKita KKS Tugas 3 — Port Scan Sesudah Isolasi Proxy Edge (scan-after.txt)
+# Waktu UTC: 2026-12-17T18:44:43Z
+# Verifikasi: port aplikasi (3000) & PostgreSQL (5432) TIDAK terbuka di antarmuka eksternal (192.168.1.120), hanya proxy TLS edge di loopback 127.0.0.1:8443.
+
+=== [1] Pemindaian Antarmuka Eksternal (192.168.1.120) ===
+$ nmap -sT -p 22,80,443,3000,5432,8443 192.168.1.120
+Starting Nmap 7.99 ( https://nmap.org ) at 2026-12-18 01:44 +0700
+Nmap scan report for 192.168.1.120
+Host is up (0.00025s latency).
+
+PORT     STATE  SERVICE
+22/tcp   closed ssh
+80/tcp   closed http
+443/tcp  closed https
+3000/tcp closed ppp
+5432/tcp closed postgresql
+8443/tcp open   https-alt
+
+Nmap done: 1 IP address (1 host up) scanned in 0.51 seconds
+
+=== [2] Pemindaian Edge Proxy TLS Lokal (127.0.0.1:8443, 3000 tertutup) ===
+$ nmap -sT -p 3000,8443 127.0.0.1
+Starting Nmap 7.99 ( https://nmap.org ) at 2026-12-18 01:44 +0700
+Nmap scan report for localhost (127.0.0.1)
+Host is up (0.000095s latency).
+
+PORT     STATE  SERVICE
+3000/tcp closed ppp
+8443/tcp open   https-alt
+
+Nmap done: 1 IP address (1 host up) scanned in 0.02 seconds
