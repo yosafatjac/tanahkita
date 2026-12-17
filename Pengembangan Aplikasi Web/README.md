@@ -2,9 +2,37 @@
 
 **Produk:** TanahKita (Sistem Pencatatan dan Pembuktian Penguasaan Tanah Adat Papua)  
 **Pengembang:** Yosafat Jacobus (NIM: 105224016)  
-**Mata Kuliah:** Pengembangan Aplikasi Web (CS5) — Milestone 1 (`v0.1`), Milestone 2 (`v0.2`), & Modul 10 Autentikasi  
-**Milestone Tag:** `v0.1` & `v0.2`  
-**Pustaka Autentikasi (Modul 10):** `better-auth@1.7.30` (`prismaAdapter` PostgreSQL 18 + `scrypt` + sesi tabel `session`)  
+**Mata Kuliah:** Pengembangan Aplikasi Web (CS5) — Milestone 1 (`v0.1`), Milestone 2 (`v0.2`), & Milestone 3 (`v0.3`)  
+**Milestone Tag:** `v0.1`, `v0.2`, & `v0.3`  
+**Pustaka Autentikasi & Keamanan (`v0.3`):** `better-auth@1.7.30` (`prismaAdapter` PostgreSQL 18 + `scrypt` + sesi tabel `session`), Open-Meteo API, RFC 9457 Problem Details, & OWASP Top 10:2025  
+
+---
+
+## Pembaruan Milestone 3 (`v0.3`) — RESTful API v1, Layanan Eksternal, Better Auth RBAC/IDOR, & Pengamanan OWASP Top 10:2025
+
+Pada Milestone 3 (`v0.3`), **TanahKita** melanjutkan seluruh fitur `v0.2` dengan arsitektur Next.js `16.4.6` beserta peningkatan berikut (rincian keterlacakan di [`../docs/web-milestone-3.md`](../docs/web-milestone-3.md) dan [`../docs/keamanan.md`](../docs/keamanan.md)):
+
+1. **RESTful API v1 & Problem Details (RFC 9457):**
+   * Endpoint publik & terproteksi: `GET/POST /api/v1/item` (termasuk paginasi, filter `kategori`, dan pencarian aman `?q=`), `GET/PATCH/DELETE /api/v1/item/{id}`, `GET /api/v1/item/{id}/ulasan`, `GET /api/v1/cuaca`, dan `GET /api/v1/pengguna`.
+   * Seluruh galat mengembalikan `application/problem+json` melalui [src/lib/api/problem.ts](src/lib/api/problem.ts) dan terdokumentasi di [`../docs/api/openapi.yaml`](../docs/api/openapi.yaml) (valid dengan `@redocly/cli lint`).
+2. **Integrasi Layanan Eksternal & Cache Components:**
+   * Integrasi Open-Meteo Weather API (`-4.55, 136.89`) pada [src/lib/eksternal/cuaca.ts](src/lib/eksternal/cuaca.ts) dengan `AbortSignal.timeout`, validasi Zod, *fallback* aman, dan `KartuCuaca` dalam `<Suspense>`.
+3. **Autentikasi, RBAC 3 Peran, & Pengamanan OWASP Top 10:2025:**
+   * Better Auth `1.7.30` (`scrypt`, cookie `HttpOnly` + `SameSite=Lax`), penguncian `role` (`input: false`), DAL [src/lib/dal.ts](src/lib/dal.ts), matriks RBAC [src/lib/otorisasi.ts](src/lib/otorisasi.ts), anti-IDOR `cakupanItem(p)` (`404`), dan `src/proxy.ts`.
+   * Kontrol tambahan `v0.3`: header keamanan HTTP & `poweredByHeader: false` pada [next.config.ts](next.config.ts), validasi `.strict()` anti-*mass assignment* & kueri `?q=` aman pada [src/lib/skema.ts](src/lib/skema.ts), serta logging keamanan JSON terstruktur dengan redaksi rahasia pada [src/lib/log-keamanan.ts](src/lib/log-keamanan.ts).
+4. **Pengujian Otomatis & Audit:**
+   * `npm run test:run` (`vitest run`): **7 berkas, 49 skenario lulus** (`1.28s`), mencakup uji API, akses RBAC/IDOR, layanan eksternal, SQLi `?q=`, Stored XSS, header keamanan, dan logging.
+   * `npm run lint`, `npm run build`, `npx tsc --noEmit`, dan `git grep` sink berbahaya seluruhnya bersih tanpa galat.
+
+```bash
+# Perintah verifikasi Milestone 3 (v0.3)
+cd "Pengembangan Aplikasi Web"
+cp .env.example .env          # Gunakan nilai rahasia lokal (jangan pernah commit .env)
+npx prisma migrate deploy
+npx prisma generate
+npm run test:run              # 49/49 Vitest lulus
+npm run lint && npm run build && npx tsc --noEmit
+```
 
 ---
 

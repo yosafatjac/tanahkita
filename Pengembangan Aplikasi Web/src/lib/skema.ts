@@ -47,28 +47,36 @@ export const skemaItemDasar = z.object({
     .max(500, "Deskripsi maksimal 500 karakter"),
 });
 
-// POST /api/v1/item: JSON bertipe; distrik, luasHektar, dan tersedia memiliki nilai bawaan bila tidak dikirim
-export const skemaItemBaru = skemaItemDasar.extend({
-  distrik: skemaItemDasar.shape.distrik.default("Kuala Kencana"),
-  luasHektar: skemaItemDasar.shape.luasHektar.default(10),
-  tersedia: z.boolean({ error: "Tersedia harus berupa boolean" }).default(true),
-});
+// POST /api/v1/item: JSON bertipe; menolak properti asing (.strict())
+export const skemaItemBaru = skemaItemDasar
+  .extend({
+    distrik: skemaItemDasar.shape.distrik.default("Kuala Kencana"),
+    luasHektar: skemaItemDasar.shape.luasHektar.default(10),
+    tersedia: z.boolean({ error: "Tersedia harus berupa boolean" }).default(true),
+  })
+  .strict();
 
-// PATCH /api/v1/item/{id}: semua field opsional, tetapi minimal satu field wajib dikirim
+// PATCH /api/v1/item/{id}: semua field opsional, menolak properti asing (.strict()), minimal 1 field wajib dikirim
 export const skemaItemUbah = skemaItemDasar
   .extend({
     tersedia: z.boolean({ error: "Tersedia harus berupa boolean" }),
   })
   .partial()
+  .strict()
   .refine((o) => Object.values(o).some((v) => v !== undefined), {
     error: "Kirim minimal satu field yang diubah.",
   });
 
-// GET /api/v1/item: parameter kueri paginasi & filter kategori (batas maks. 50)
+// GET /api/v1/item: parameter kueri paginasi, filter kategori, & pencarian aman ?q=
 export const skemaKueriItem = z.object({
   halaman: z.coerce.number().int().min(1).default(1),
   batas: z.coerce.number().int().min(1).max(50).default(10),
   kategori: z.enum(KATEGORI, { error: "Kategori tidak dikenal" }).optional(),
+  q: z
+    .string({ error: "Kata kunci pencarian harus berupa teks" })
+    .trim()
+    .max(50, "Kata kunci pencarian maksimal 50 karakter")
+    .optional(),
 });
 
 // Parameter path {id}: wajib bilangan bulat positif

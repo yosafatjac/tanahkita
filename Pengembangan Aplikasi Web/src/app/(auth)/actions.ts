@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isAPIError } from "better-auth/api";
 import { auth } from "@/lib/auth";
+import { catatKejadian } from "@/lib/log-keamanan";
 
 export type StatusAuth = { pesan?: string };
 
@@ -31,6 +32,10 @@ export async function daftar(
     await auth.api.signUpEmail({ body: h.data });
   } catch (e) {
     if (isAPIError(e)) {
+      catatKejadian("daftar_gagal", {
+        rute: "ACTION daftar",
+        alasan: "email_terdaftar_atau_ditolak",
+      });
       return { pesan: "Pendaftaran gagal. Gunakan email lain." };
     }
     throw e;
@@ -44,12 +49,22 @@ export async function masuk(
   fd: FormData,
 ): Promise<StatusAuth> {
   const h = SkemaMasuk.safeParse(Object.fromEntries(fd));
-  if (!h.success) return { pesan: "Email atau kata sandi salah." };
+  if (!h.success) {
+    catatKejadian("login_gagal", {
+      rute: "ACTION masuk",
+      alasan: "kredensial_tidak_valid",
+    });
+    return { pesan: "Email atau kata sandi salah." };
+  }
 
   try {
     await auth.api.signInEmail({ body: h.data });
   } catch (e) {
     if (isAPIError(e)) {
+      catatKejadian("login_gagal", {
+        rute: "ACTION masuk",
+        alasan: "kredensial_tidak_valid",
+      });
       // Pesan galat netral: sama untuk email tidak terdaftar maupun kata sandi salah
       return { pesan: "Email atau kata sandi salah." };
     }

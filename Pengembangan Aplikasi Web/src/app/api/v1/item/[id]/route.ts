@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ambilSesi } from "@/lib/dal";
 import { cakupanItem } from "@/lib/otorisasi";
 import { hapusItemMilik, ubahItemMilik } from "@/lib/layanan/item";
+import { catatKejadian } from "@/lib/log-keamanan";
 import { bacaId, bacaJson, galatValidasi, problem } from "@/lib/api/problem";
 import { skemaItemUbah } from "@/lib/skema";
 
@@ -40,7 +41,13 @@ export async function GET(_request: Request, { params }: Ctx) {
 // PATCH /api/v1/item/{id}: wajib sesi & klausa where dibatasi cakupanItem(p)
 export async function PATCH(request: Request, { params }: Ctx) {
   const p = await ambilSesi();
-  if (!p) return belumMasuk();
+  if (!p) {
+    catatKejadian("akses_ditolak", {
+      rute: "PATCH /api/v1/item/[id]",
+      alasan: "tanpa_sesi",
+    });
+    return belumMasuk();
+  }
 
   const id = await bacaId(params);
   if (id === null) return idTidakSah();
@@ -53,7 +60,15 @@ export async function PATCH(request: Request, { params }: Ctx) {
 
   try {
     const item = await ubahItemMilik(p, id, hasil.data);
-    if (!item) return tidakAda();
+    if (!item) {
+      catatKejadian("akses_ditolak", {
+        rute: "PATCH /api/v1/item/[id]",
+        userId: p.id,
+        itemId: id,
+        alasan: "bukan_pemilik_atau_tidak_ada",
+      });
+      return tidakAda();
+    }
     revalidateTag("item", "max");
     return Response.json(item);
   } catch (e: unknown) {
@@ -69,7 +84,13 @@ export async function PATCH(request: Request, { params }: Ctx) {
 // DELETE /api/v1/item/{id}: wajib sesi & klausa where dibatasi cakupanItem(p)
 export async function DELETE(_request: Request, { params }: Ctx) {
   const p = await ambilSesi();
-  if (!p) return belumMasuk();
+  if (!p) {
+    catatKejadian("akses_ditolak", {
+      rute: "DELETE /api/v1/item/[id]",
+      alasan: "tanpa_sesi",
+    });
+    return belumMasuk();
+  }
 
   const id = await bacaId(params);
   if (id === null) return idTidakSah();
@@ -79,7 +100,15 @@ export async function DELETE(_request: Request, { params }: Ctx) {
     where: { id, ...cakupanItem(p) },
     select: { id: true },
   });
-  if (!dalamCakupan) return tidakAda();
+  if (!dalamCakupan) {
+    catatKejadian("akses_ditolak", {
+      rute: "DELETE /api/v1/item/[id]",
+      userId: p.id,
+      itemId: id,
+      alasan: "bukan_pemilik_atau_tidak_ada",
+    });
+    return tidakAda();
+  }
 
   const jumlahUlasan = await prisma.ulasan.count({ where: { itemId: id } });
   if (jumlahUlasan > 0) {

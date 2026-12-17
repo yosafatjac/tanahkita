@@ -49,6 +49,12 @@ paths:
           description: Filter opsional berdasarkan kategori wilayah ulayat
           schema:
             $ref: "#/components/schemas/Kategori"
+        - name: q
+          in: query
+          description: Pencarian aman kata kunci pada judul, deskripsi, atau distrik
+          schema:
+            type: string
+            maxLength: 50
       responses:
         "200":
           description: Satu halaman daftar wilayah ulayat beserta metadata paginasi
