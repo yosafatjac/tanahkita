@@ -6,6 +6,9 @@ vi.mock("next/cache", () => ({
   cacheLife: vi.fn(),
   cacheTag: vi.fn(),
 }));
+vi.mock("@/lib/dal", () => ({
+  ambilSesi: vi.fn().mockResolvedValue({ id: "uji-modul9", peran: "ADMIN" }),
+}));
 
 import { revalidateTag } from "next/cache";
 import { GET, POST } from "@/app/api/v1/item/route";
@@ -34,6 +37,19 @@ const baru = {
 beforeEach(async () => {
   await prisma.ulasan.deleteMany();
   await prisma.item.deleteMany();
+  await prisma.user.upsert({
+    where: { id: "uji-modul9" },
+    update: {},
+    create: {
+      id: "uji-modul9",
+      name: "Penguji Modul 9",
+      email: "uji-modul9@contoh.test",
+      emailVerified: false,
+      role: "ADMIN",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  });
   await prisma.item.create({
     data: {
       judul: "Hutan Adat Uji Sintetis",

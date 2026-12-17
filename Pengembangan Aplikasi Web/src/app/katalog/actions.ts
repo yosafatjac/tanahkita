@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -65,7 +65,7 @@ export async function simpanUlayatAction(
     };
   }
 
-  // 3. Mutasi PostgreSQL 18 via Prisma ORM 7
+  // 3. Mutasi PostgreSQL 18 via Prisma ORM 7 (pemilikId diisi dari sesi server)
   try {
     await prisma.item.create({
       data: {
@@ -75,6 +75,7 @@ export async function simpanUlayatAction(
         luasHektar: validasi.data.luasHektar,
         deskripsi: validasi.data.deskripsi,
         tersedia: true,
+        pemilikId: sesi.id ?? null,
       },
     });
   } catch (error: unknown) {
@@ -96,7 +97,9 @@ export async function simpanUlayatAction(
     };
   }
 
+  revalidateTag("item", "max");
   revalidatePath("/katalog");
+  revalidatePath("/dasbor");
   redirect("/katalog?berhasil=tambah");
 }
 

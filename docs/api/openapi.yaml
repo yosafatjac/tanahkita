@@ -20,6 +20,8 @@ tags:
     description: Pembacaan kesaksian saksi batas adat yang berelasi dengan wilayah ulayat
   - name: Cuaca
     description: Informasi suhu udara terkini wilayah Kabupaten Mimika dari layanan eksternal Open-Meteo
+  - name: Pengguna
+    description: Administrasi daftar akun pengguna terdaftar (khusus peran ADMIN)
 paths:
   /item:
     get:
@@ -80,6 +82,10 @@ paths:
                 $ref: "#/components/schemas/Item"
         "400":
           $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
         "409":
           $ref: "#/components/responses/Problem"
         "422":
@@ -122,6 +128,8 @@ paths:
                 $ref: "#/components/schemas/Item"
         "400":
           $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
         "409":
@@ -136,6 +144,8 @@ paths:
         "204":
           description: Wilayah ulayat berhasil dihapus tanpa isi respons
         "400":
+          $ref: "#/components/responses/Problem"
+        "401":
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
@@ -185,6 +195,23 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+
+  /pengguna:
+    get:
+      tags: [Pengguna]
+      summary: Mengambil daftar seluruh akun pengguna terdaftar (DTO minimal khusus ADMIN)
+      operationId: daftarPengguna
+      responses:
+        "200":
+          description: Daftar pengguna dalam bentuk DTO minimal tanpa kata sandi atau token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DaftarPengguna"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
 
 components:
   parameters:
@@ -370,6 +397,40 @@ components:
         waktu:
           type: string
           example: "2026-11-30T11:30"
+
+    PenggunaPublik:
+      type: object
+      required:
+        - id
+        - name
+        - email
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type:
+            - string
+            - "null"
+          enum:
+            - PENGGUNA
+            - VERIFIKATOR
+            - ADMIN
+            - null
+
+    DaftarPengguna:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PenggunaPublik"
 
     Problem:
       type: object

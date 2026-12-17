@@ -1,40 +1,47 @@
 import { revalidateTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ambilSesi } from "@/lib/dal";
+import { cakupanItem } from "@/lib/otorisasi";
+import { hapusItemMilik, ubahItemMilik } from "@/lib/layanan/item";
 import { bacaId, bacaJson, galatValidasi, problem } from "@/lib/api/problem";
 import { skemaItemUbah } from "@/lib/skema";
 
 type Ctx = { params: Promise<{ id: string }> };
+
+const belumMasuk = () =>
+  problem(401, "Unauthorized", {
+    detail: "Silakan masuk terlebih dahulu.",
+  });
 
 const idTidakSah = () =>
   problem(400, "Bad Request", {
     detail: "id harus bilangan bulat positif.",
   });
 
-const tidakAda = (id: number) =>
+// Jawaban 404 yang sama untuk item tidak ada maupun item milik orang lain (anti-IDOR)
+const tidakAda = () =>
   problem(404, "Not Found", {
-    detail: `Item ${id} tidak ditemukan.`,
+    detail: "Item tidak ditemukan.",
   });
 
-// P2025: rekaman yang akan diubah atau dihapus tidak ditemukan
-const rekamanTidakAda = (e: unknown) =>
-  e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025";
-
-// P2002: pelanggaran unique constraint (judul duplikat)
 const judulDuplikat = (e: unknown) =>
   e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
-// GET /api/v1/item/{id}
+// GET /api/v1/item/{id} (pembacaan detail arsip publik)
 export async function GET(_request: Request, { params }: Ctx) {
   const id = await bacaId(params);
   if (id === null) return idTidakSah();
 
   const item = await prisma.item.findUnique({ where: { id } });
-  return item ? Response.json(item) : tidakAda(id);
+  return item ? Response.json(item) : tidakAda();
 }
 
-// PATCH /api/v1/item/{id}: ubah sebagian field; body kosong {} ditolak 422
+// PATCH /api/v1/item/{id}: wajib sesi & klausa where dibatasi cakupanItem(p)
 export async function PATCH(request: Request, { params }: Ctx) {
+  const p = await ambilSesi();
+  if (!p) return belumMasuk();
+
   const id = await bacaId(params);
   if (id === null) return idTidakSah();
 
@@ -45,14 +52,11 @@ export async function PATCH(request: Request, { params }: Ctx) {
   if (!hasil.success) return galatValidasi(hasil.error);
 
   try {
-    const item = await prisma.item.update({
-      where: { id },
-      data: hasil.data,
-    });
-    revalidateTag("item", "max"); // tandai cache daftar item sebagai basi
+    const item = await ubahItemMilik(p, id, hasil.data);
+    if (!item) return tidakAda();
+    revalidateTag("item", "max");
     return Response.json(item);
   } catch (e: unknown) {
-    if (rekamanTidakAda(e)) return tidakAda(id);
     if (judulDuplikat(e)) {
       return problem(409, "Conflict", {
         detail: "Judul wilayah ulayat sudah terdaftar pada item lain.",
@@ -62,10 +66,20 @@ export async function PATCH(request: Request, { params }: Ctx) {
   }
 }
 
-// DELETE /api/v1/item/{id}: tolak 409 bila item masih memiliki ulasan (onDelete: Restrict)
+// DELETE /api/v1/item/{id}: wajib sesi & klausa where dibatasi cakupanItem(p)
 export async function DELETE(_request: Request, { params }: Ctx) {
+  const p = await ambilSesi();
+  if (!p) return belumMasuk();
+
   const id = await bacaId(params);
   if (id === null) return idTidakSah();
+
+  // Periksa cakupan kepemilikan lebih dulu agar item milik pengguna lain tetap dijawab 404
+  const dalamCakupan = await prisma.item.findFirst({
+    where: { id, ...cakupanItem(p) },
+    select: { id: true },
+  });
+  if (!dalamCakupan) return tidakAda();
 
   const jumlahUlasan = await prisma.ulasan.count({ where: { itemId: id } });
   if (jumlahUlasan > 0) {
@@ -74,13 +88,10 @@ export async function DELETE(_request: Request, { params }: Ctx) {
     });
   }
 
-  try {
-    await prisma.item.delete({ where: { id } });
-  } catch (e: unknown) {
-    if (rekamanTidakAda(e)) return tidakAda(id);
-    throw e;
+  if (!(await hapusItemMilik(p, id))) {
+    return tidakAda();
   }
 
-  revalidateTag("item", "max"); // tandai cache daftar item sebagai basi
+  revalidateTag("item", "max");
   return new Response(null, { status: 204 });
 }
