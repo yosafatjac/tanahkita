@@ -1,24 +1,34 @@
 # =============================================================================
-# TanahKita — .dockerignore (Tag: sec-0.2 / v0.2)
-# Prevents secrets, git history, local caches, and host node_modules from
-# leaking into Docker build context or image layers.
+# TanahKita — .dockerignore (Modul 13 / sec-0.3)
+# Mencegah secrets, riwayat Git, cache, laporan uji, dan node_modules host
+# terbawa ke konteks build maupun lapisan image Docker.
 # =============================================================================
-.git
-.gitignore
-.github
 **/node_modules
 **/.next
-**/.env
-**/.env.*
+.git
+.github
+.env*
+**/.env*
+!.env.example
 !**/.env.example
 **/*.key
 **/*.pem
 **/*.p12
 .secrets
+.lab
+coverage
+**/coverage
+playwright-report
+**/playwright-report
+test-results
+**/test-results
+**/playwright/.auth
 **/.venv
 **/__pycache__
 **/.pytest_cache
+docs
+Dockerfile
+compose.yaml
 security/lynis-*.txt
 security/image-scan-*.txt
-docs
 *.md

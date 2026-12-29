@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Output standalone hanya saat membangun image Docker (BUILD_STANDALONE=1)
+  output: process.env.BUILD_STANDALONE === "1" ? "standalone" : undefined,
   reactStrictMode: true,
   cacheComponents: true,
   partialPrefetching: true,

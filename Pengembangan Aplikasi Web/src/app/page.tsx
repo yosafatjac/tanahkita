@@ -1,11 +1,13 @@
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { MOCK_CLAIMS } from "@/data/mockClaims";
 import { daftarItemPublik } from "@/lib/layanan/item";
 import RingkasanArsip from "@/components/RingkasanArsip";
 import EksplorasiKlaim from "@/components/EksplorasiKlaim";
 
-export default async function HomePage() {
+async function KartuStatistik() {
+  await connection(); // render saat permintaan masuk, bukan saat next build / docker build
   let totalKlaim = MOCK_CLAIMS.length;
   let totalLuas = MOCK_CLAIMS.reduce((acc, curr) => acc + curr.luasHektar, 0);
   let totalVerified = MOCK_CLAIMS.filter((c) => c.status === "TERVERIFIKASI_ADAT").length;
@@ -21,6 +23,36 @@ export default async function HomePage() {
     // Gunakan fallback MOCK_CLAIMS apabila DB sedang luring
   }
 
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
+        <span className="text-xs text-stone-500 font-medium block">Total Klaim Terdaftar (PostgreSQL)</span>
+        <div className="text-2xl sm:text-3xl font-extrabold text-stone-900 mt-1">
+          {totalKlaim} <span className="text-xs font-normal text-stone-400">Klaim Marga</span>
+        </div>
+        <p className="text-[11px] text-stone-500 mt-1">Tersebar di distrik Kabupaten Mimika</p>
+      </div>
+
+      <div className="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
+        <span className="text-xs text-stone-500 font-medium block">Total Luas Ulayat Terdata</span>
+        <div className="text-2xl sm:text-3xl font-extrabold text-amber-900 mt-1">
+          {totalLuas.toFixed(1)} <span className="text-xs font-normal text-stone-400">Hektar</span>
+        </div>
+        <p className="text-[11px] text-stone-500 mt-1">Dokumen patok terkunci kriptografi</p>
+      </div>
+
+      <div className="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
+        <span className="text-xs text-stone-500 font-medium block">Tervalidasi Tetua Adat</span>
+        <div className="text-2xl sm:text-3xl font-extrabold text-emerald-800 mt-1">
+          {totalVerified} <span className="text-xs font-normal text-stone-400">dari {totalKlaim} Klaim</span>
+        </div>
+        <p className="text-[11px] text-stone-500 mt-1">Memiliki jejak bukti kesepakatan sah</p>
+      </div>
+    </div>
+  );
+}
+
+export default function HomePage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       {/* 1. Hero Section */}
@@ -69,31 +101,17 @@ export default async function HomePage() {
       {/* 2. Kartu Statistik Ringkas */}
       <section aria-labelledby="judul-statistik" className="mb-8">
         <h2 id="judul-statistik" className="sr-only">Statistik Ringkasan Klaim</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
-            <span className="text-xs text-stone-500 font-medium block">Total Klaim Terdaftar (PostgreSQL)</span>
-            <div className="text-2xl sm:text-3xl font-extrabold text-stone-900 mt-1">
-              {totalKlaim} <span className="text-xs font-normal text-stone-400">Klaim Marga</span>
+        <Suspense
+          fallback={
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="h-24 rounded-xl border border-stone-200 bg-white p-5 animate-pulse" />
+              <div className="h-24 rounded-xl border border-stone-200 bg-white p-5 animate-pulse" />
+              <div className="h-24 rounded-xl border border-stone-200 bg-white p-5 animate-pulse" />
             </div>
-            <p className="text-[11px] text-stone-500 mt-1">Tersebar di distrik Kabupaten Mimika</p>
-          </div>
-
-          <div className="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
-            <span className="text-xs text-stone-500 font-medium block">Total Luas Ulayat Terdata</span>
-            <div className="text-2xl sm:text-3xl font-extrabold text-amber-900 mt-1">
-              {totalLuas.toFixed(1)} <span className="text-xs font-normal text-stone-400">Hektar</span>
-            </div>
-            <p className="text-[11px] text-stone-500 mt-1">Dokumen patok terkunci kriptografi</p>
-          </div>
-
-          <div className="bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
-            <span className="text-xs text-stone-500 font-medium block">Tervalidasi Tetua Adat</span>
-            <div className="text-2xl sm:text-3xl font-extrabold text-emerald-800 mt-1">
-              {totalVerified} <span className="text-xs font-normal text-stone-400">dari {totalKlaim} Klaim</span>
-            </div>
-            <p className="text-[11px] text-stone-500 mt-1">Memiliki jejak bukti kesepakatan sah</p>
-          </div>
-        </div>
+          }
+        >
+          <KartuStatistik />
+        </Suspense>
       </section>
 
       {/* 3. Baris Navigasi Fitur Tambahan (Edukasi & Portal Uji) */}
@@ -134,7 +152,13 @@ export default async function HomePage() {
       </div>
 
       {/* 4. Server Component Ringkasan Arsip Terbaru (Bagian 4 Langkah 4) */}
-      <RingkasanArsip />
+      <Suspense
+        fallback={
+          <div className="mb-10 h-44 rounded-2xl border border-stone-200 bg-white p-6 animate-pulse" />
+        }
+      >
+        <RingkasanArsip />
+      </Suspense>
 
       {/* 5. Client Component Eksplorasi & Pencarian Klaim */}
       <EksplorasiKlaim />

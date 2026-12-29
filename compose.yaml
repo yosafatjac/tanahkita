@@ -1,82 +1,93 @@
 # =============================================================================
-# TanahKita — Hardened Docker Compose Specification (Tag: sec-0.2 -> sec-0.3)
-# Controls Implemented:
-# 1. Non-root execution (`user: "1001:1001"` for app, `70:70` for postgres)
-# 2. Read-only root filesystem (`read_only: true`) + bounded `tmpfs`
-# 3. Drop all Linux kernel capabilities (`cap_drop: [ALL]`)
-# 4. Block privilege escalation (`security_opt: ["no-new-privileges:true"]`)
-# 5. Internal network isolation (`internal: true` on backend network; neither
-#    app port 3000 nor db port 5432 is published to 0.0.0.0 on the host)
-# 6. Reverse proxy TLS 1.2/1.3 & HSTS (`security/config/Caddyfile`) + UTC log sync
+# TanahKita — Docker Compose Specification (Modul 13 / KKS sec-0.3)
+# Layanan utama:
+#   1. db      : PostgreSQL 18 (volume /var/lib/postgresql, tanpa port host)
+#   2. migrate : menjalankan `prisma migrate deploy` dari tahap `builder`
+#   3. app     : runner standalone Next.js (non-root `node`), menunggu `migrate`
+# Layanan opsional (profile `tls-proxy`):
+#   4. proxy   : reverse proxy Caddy TLS 1.2/1.3 & HSTS (`security/config/Caddyfile`)
 # =============================================================================
 
 services:
-  app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: tanahkita-web:sec-0.3
-    container_name: tanahkita-app
+  db:
+    image: postgres:18-alpine
+    container_name: tanahkita-db
     restart: unless-stopped
-    user: "1001:1001"
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=64m
-      - "/app/Pengembangan Aplikasi Web/.next/cache:rw,noexec,nosuid,size=128m"
-    cap_drop:
-      - ALL
     security_opt:
       - no-new-privileges:true
     environment:
-      NODE_ENV: production
       TZ: UTC
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL wajib disetel melalui .env di host (chmod 600)}
-      DEMO_EMAIL: ${DEMO_EMAIL:-tetua.magal@tanahkita.id}
-      TANAHKITA_SECURITY_LOG_FILE: /tmp/tanahkita-security.jsonl
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}
+      POSTGRES_DB: produk
+    volumes:
+      - pgdata:/var/lib/postgresql # PostgreSQL 18: bukan /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - tanahkita_internal
+    # Port 5432 TIDAK dipublikasikan ke host agar DB tidak terekspos keluar (RSK-01)
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    command: npx prisma migrate deploy
+    environment:
+      DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD}@db:5432/produk
     depends_on:
       db:
         condition: service_healthy
     networks:
-      - tanahkita_edge
       - tanahkita_internal
-    deploy:
-      resources:
-        limits:
-          cpus: "1.0"
-          memory: 512M
-          pids: 128
 
-  db:
-    image: postgres:18-alpine@sha256:6f3f29a8f1045b42a21b208e4a8c3c2e78e1b61d0f94300a7f6c9a5e6d128901
-    container_name: tanahkita-db
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+    image: tanahkita-web:v0.3
+    container_name: tanahkita-app
     restart: unless-stopped
-    user: "70:70"
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=64m
-      - /var/run/postgresql:rw,noexec,nosuid,size=16m
+    env_file:
+      - ./Pengembangan Aplikasi Web/.env.docker
+    environment:
+      NODE_ENV: production
+      TZ: UTC
+      DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD}@db:5432/produk
+      TANAHKITA_SECURITY_LOG_FILE: /tmp/tanahkita-security.jsonl
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
-    environment:
-      TZ: UTC
-      POSTGRES_DB: ${POSTGRES_DB:-produk}
-      POSTGRES_USER: ${POSTGRES_USER:-tanahkita_app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib disetel di .env host}
-    volumes:
-      - pgdata:/var/lib/postgresql/data:rw
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-tanahkita_app} -d $${POSTGRES_DB:-produk}"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 20s
     networks:
+      - tanahkita_edge
       - tanahkita_internal
-    # Port 5432 TIDAK dipublikasikan ke host (ports: []) untuk mencegah paparan DB langsung (RSK-01)
 
   proxy:
-    image: caddy:2.9-alpine@sha256:1f885a4a2a01a7e7b8f50741957211564a17e21d9e07f6a82d16b55d1c0c40d1
+    profiles: ["tls-proxy"]
+    image: caddy:2.9-alpine
     container_name: tanahkita-proxy
     restart: unless-stopped
     read_only: true
@@ -97,7 +108,8 @@ services:
     ports:
       - "127.0.0.1:8443:8443"
     depends_on:
-      - app
+      app:
+        condition: service_healthy
     networks:
       - tanahkita_edge
 

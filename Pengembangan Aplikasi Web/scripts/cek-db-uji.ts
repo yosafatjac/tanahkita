@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 const berkasEnv = resolve(process.cwd(), ".env.test");
-if (!existsSync(berkasEnv)) {
+if (!process.env.CI && !existsSync(berkasEnv)) {
   console.error("Galat: berkas .env.test tidak ditemukan.");
   process.exit(1);
 }
@@ -12,7 +12,7 @@ let namaDb = "";
 try {
   namaDb = new URL(url).pathname.replace(/^\//, "");
 } catch {
-  console.error("Galat: format DATABASE_URL pada .env.test tidak valid.");
+  console.error("Galat: format DATABASE_URL tidak valid.");
   process.exit(1);
 }
 
