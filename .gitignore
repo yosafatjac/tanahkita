@@ -18,6 +18,12 @@ __pycache__/
 .pytest_cache/
 .coverage
 htmlcov/
+coverage/
+.vitest/
+test-results/
+playwright-report/
+**/playwright/.auth/
+Pengembangan Aplikasi Web/playwright/.auth/
 
 # Environment & Secrets
 .env
@@ -28,6 +34,7 @@ htmlcov/
 .env.production.local
 .lab/
 !.env.example
+!.env.test.example
 *.pem
 *.key
 *.tsbuildinfo
