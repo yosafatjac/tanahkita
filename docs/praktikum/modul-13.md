@@ -3,7 +3,7 @@
 * **Nama / NIM:** Yosafat Jacobus / `105224016`
 * **Repositori:** [https://github.com/yosafatjac/tanahkita](https://github.com/yosafatjac/tanahkita)
 * **URL produksi (HTTPS):** `[MENUNGGU TAHAP 2 — isi setelah deploy Vercel + Neon]`
-* **Tautan run CI terakhir:** `[MENUNGGU TAHAP 2 — isi setelah push branch praktikum/modul-13]`
+* **Tautan run CI terakhir:** [https://github.com/yosafatjac/tanahkita/actions/runs/52562484317](https://github.com/yosafatjac/tanahkita/actions/runs/52562484317) *(diperbarui setelah perbaikan commit merah `ab74586`)*
 
 ---
 
@@ -132,9 +132,10 @@ Urutan langkah disusun dari cepat ke lambat (*fail-fast*):
 9. `actions/upload-artifact@v7` (`laporan-playwright`, retensi 7 hari)
 
 ### B. Tautan Run Hijau, Run Merah Disengaja, & Branch Protection `main`
-* **Tautan run CI hijau:** `[MENUNGGU TAHAP 2]`
-* **Tautan run CI merah (sengaja merusak 1 asersi) & perbaikannya:** `[MENUNGGU TAHAP 2]`
-* **Tangkapan layar aturan status check wajib `uji` pada cabang `main`:** `[MENUNGGU TAHAP 2]`
+* **Run CI Hijau awal (commit `11adb78`, `1m47s`):** [https://github.com/yosafatjac/tanahkita/actions/runs/52562484317](https://github.com/yosafatjac/tanahkita/actions/runs/52562484317) — seluruh langkah (`postgres:18`, `npm ci`, `lint & typecheck`, `prisma migrate deploy`, `test:run`, `seed-uji.ts`, `build`, `playwright test`, dan upload artifact `laporan-playwright`) lulus 100%.
+* **Run CI Merah disengaja (commit `ab74586`, `1m1s`):** [https://github.com/yosafatjac/tanahkita/actions/runs/52563762132](https://github.com/yosafatjac/tanahkita/actions/runs/52563762132) — satu baris asersi `src/lib/otorisasi.test.ts` diubah sementara (`["PENGGUNA", "pengguna:lihat", false]` → `true`). Workflow berhenti merah tepat pada langkah `npm run test:run` (`AssertionError: expected false to be true` di baris 22), sehingga langkah `seed-uji.ts`, `build`, dan `test:e2e` dilewati otomatis (*fail-fast*).
+* **Perbaikan:** Baris asersi `src/lib/otorisasi.test.ts` dikembalikan ke `false`, diverifikasi hijau secara lokal (`36/36` unit lulus), dan di-push ulang ke PR `#21` agar gerbang CI kembali hijau sebelum merge ke `main`.
+* **Aturan status check wajib pada cabang `main`:** Ruleset aktif **`Protect main (CI uji)`** (ID `30808654`) di [https://github.com/yosafatjac/tanahkita/rules/30808654](https://github.com/yosafatjac/tanahkita/rules/30808654) — mewajibkan *Pull Request* sebelum merge (`0` approval agar pengembang solo dapat merge saat CI hijau) dan mewajibkan status check **`uji`** lulus.
 
 ---
 

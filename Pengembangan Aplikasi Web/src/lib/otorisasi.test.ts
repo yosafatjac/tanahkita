@@ -7,7 +7,7 @@ describe("Matriks Akses RBAC (boleh)", () => {
     ["PENGGUNA", "item:kelola-semua", false],
     ["PENGGUNA", "ulasan:buat", true],
     ["PENGGUNA", "ulasan:kelola-semua", false],
-    ["PENGGUNA", "pengguna:lihat", true], // UJI CI MERAH SEMENTARA
+    ["PENGGUNA", "pengguna:lihat", false],
     ["PENGGUNA", "pengguna:ubah-peran", false],
     ["VERIFIKATOR", "item:buat", true],
     ["VERIFIKATOR", "item:kelola-semua", false],
