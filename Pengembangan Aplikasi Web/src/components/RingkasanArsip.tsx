@@ -1,10 +1,12 @@
 import React from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { daftarItemPublik } from "@/lib/layanan/item";
 import { MOCK_KATALOG } from "@/data/mockKatalog";
 
 // Server Component (tanpa "use client"): membaca data katalog bersama yang di-cache
 export default async function RingkasanArsip() {
+  await connection(); // render saat permintaan masuk, bukan saat next build / docker build
   let tigaTerbaru: Array<{
     id: number | string;
     kodeArsip: string;

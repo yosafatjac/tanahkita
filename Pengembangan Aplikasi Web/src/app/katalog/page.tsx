@@ -1,6 +1,7 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import KartuCuaca from "@/components/KartuCuaca";
 import { daftarItemPublik } from "@/lib/layanan/item";
 
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function HalamanKatalog() {
+  await connection(); // render per permintaan (bukan saat next build / docker build)
   const { items, diambilPada } = await daftarItemPublik();
   const pukul = new Date(diambilPada).toLocaleTimeString("id-ID", {
     timeZone: "Asia/Jakarta",

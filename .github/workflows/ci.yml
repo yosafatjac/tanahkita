@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: "Pengembangan Aplikasi Web"
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: uji
+          POSTGRES_DB: produk_uji
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://app:uji@localhost:5432/produk_uji
+      BETTER_AUTH_SECRET: ${{ secrets.AUTH_SECRET_CI }}
+      BETTER_AUTH_URL: http://localhost:3100
+      SANDI_UJI: ${{ secrets.SANDI_UJI }}
+      CUACA_API_URL: https://api.open-meteo.invalid/v1/forecast
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: "Pengembangan Aplikasi Web/package-lock.json"
+      - run: npm ci
+      - run: npm run lint && npm run typecheck
+      - run: npx prisma migrate deploy
+      - run: npm run test:run
+      - run: npx tsx prisma/seed-uji.ts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: laporan-playwright
+          path: "Pengembangan Aplikasi Web/playwright-report/"
+          retention-days: 7

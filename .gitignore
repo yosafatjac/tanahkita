@@ -28,6 +28,7 @@ Pengembangan Aplikasi Web/playwright/.auth/
 # Environment & Secrets
 .env
 .env.local
+.env.docker
 .env.development.local
 .env.test
 .env.test.local

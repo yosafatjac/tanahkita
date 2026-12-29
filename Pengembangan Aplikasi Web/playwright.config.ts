@@ -1,8 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 import { config } from "dotenv";
 
-// Teruskan variabel .env.test ke webServer (next build & next start), menimpa .env agar memakai produk_uji
-config({ path: ".env.test", override: true });
+// Teruskan variabel .env.test ke webServer (next build & next start), menimpa .env lokal agar memakai produk_uji.
+// Di CI, gunakan env tingkat job dari .github/workflows/ci.yml agar tidak tertimpa.
+config({ path: ".env.test", override: !process.env.CI });
 const PORT = 3100;
 
 export default defineConfig({
@@ -25,7 +26,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run build && npx next start -p ${PORT}`,
+    command: process.env.CI
+      ? `npx next start -p ${PORT}`
+      : `npm run build && npx next start -p ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
