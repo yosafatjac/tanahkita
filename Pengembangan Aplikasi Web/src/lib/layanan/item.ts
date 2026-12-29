@@ -47,6 +47,12 @@ export function buatItemMilik(p: Pengguna, data: MasukanItemBaru) {
   });
 }
 
+export function ambilItemMilik(p: Pengguna, id: number) {
+  return prisma.item.findFirst({
+    where: { id, ...cakupanItem(p) },
+  });
+}
+
 export async function ubahItemMilik(
   p: Pengguna,
   id: number,

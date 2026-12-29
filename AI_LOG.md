@@ -63,6 +63,14 @@
 - **Bagian yang diubah:** Memastikan seluruh kontrol di `access-tests.md` dan `hardening-notes.md` merujuk langsung ke ID risiko Tugas 1 (`RSK-01` s.d. `RSK-05`), menambahkan bukti verifikasi `sudo sshd -T | grep -E 'passwordauthentication|permitrootlogin'`, serta menyusun ruang lingkup etika pengujian di `security/README.md`.
 - **Verifikasi:** Memvalidasi format JSON `security/sbom.cdx.json` (CycloneDX v1.6, 20 komponen), memeriksa kenaikan indeks Lynis (`61` $\rightarrow$ `76` $\ge 70$), penurunan kerentanan Trivy (`5 CRITICAL` $\rightarrow$ `0 CRITICAL`), serta menjalankan 16 skenario uji akses positif dan negatif.
 
+### Praktikum PAW Modul 12 — Pengujian Otomatis Vitest 2-Project, Integrasi DAL, & Playwright E2E (`praktikum/modul-12`)
+- **Tool:** Google DeepMind Antigravity (Gemini / Claude)
+- **Tujuan:** Membangun strategi pengujian otomatis tiga lapis (unit, integrasi basis data uji `produk_uji`, dan end-to-end Playwright), cakupan kode V8, audit dependensi `npm audit`, serta Tugas Pendahuluan dan Dokumen Teknis Modul 12.
+- **Ringkasan prompt:** "Implementasikan seluruh bagian Modul 12 untuk TanahKita: pemisahan Vitest dua project (`unit` & `integrasi`), unit test tabel Zod/RBAC & mocking Server Action `dasbor/actions.ts`, integration test DAL terhadap `produk_uji`, E2E Playwright (`auth.setup.ts`, `item.spec.ts`, `akses.spec.ts`) dengan seed sintetis `@uji.local`, cakupan V8, dan `docs/praktikum/modul-12.md`."
+- **Bagian yang digunakan:** Konfigurasi `vitest.config.mts`, `tests/setup-integrasi.ts`, `tests/fixture.ts`, `prisma/seed-uji.ts`, `playwright.config.ts`, unit/integrasi/E2E tests, `TUGAS_PENDAHULUAN_MODUL_12.md`, dan `docs/praktikum/modul-12.md`.
+- **Bagian yang diubah:** Memisahkan instansi `PrismaClient` & `betterAuth` uji di `tests/fixture.ts` tanpa `"server-only"` agar dapat dijalankan langsung lewat `tsx prisma/seed-uji.ts`, memakai `prisma migrate deploy` idempoten pada `db:uji` demi melindungi `produk`, menyinkronkan sequence `Item_id_seq` setelah seed ID `9001`/`9002`, serta menjaga `.github/dependabot.yml` pada `open-pull-requests-limit: 0` agar tidak memicu PR bot otomatis.
+- **Verifikasi:** Menjalankan `CI=1 npm run uji:semua` (`exit 0` dalam `17s`: `lint` `0` error, `tsc --noEmit` `0` error, `db:uji`, `11/11` file Vitest & `91/91` skenario lulus dengan cakupan `All files 84.48% Stmts / 75% Branch / 84% Lines`, serta `11/11` Playwright E2E lulus), membuktikan dua uji berubah merah saat kontrol dirusak sengaja (`buatItem` & `ambilItemMilik`), dan menyimpan `docs/bukti/audit-modul-12.txt`.
+
 ---
 
 ## 3. Pernyataan Tanggung Jawab Akademik Mahasiswa
