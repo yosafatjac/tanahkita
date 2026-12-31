@@ -2,8 +2,8 @@
 
 * **Nama / NIM:** Yosafat Jacobus / `105224016`
 * **Repositori:** [https://github.com/yosafatjac/tanahkita](https://github.com/yosafatjac/tanahkita)
-* **URL produksi (HTTPS):** `[MENUNGGU TAHAP 2 — isi setelah deploy Vercel + Neon]`
-* **Tautan run CI terakhir:** [https://github.com/yosafatjac/tanahkita/actions/runs/52562484317](https://github.com/yosafatjac/tanahkita/actions/runs/52562484317) *(diperbarui setelah perbaikan commit merah `ab74586`)*
+* **URL produksi (HTTPS):** [https://tanahkita-mu.vercel.app](https://tanahkita-mu.vercel.app)
+* **Tautan run CI terakhir:** [https://github.com/yosafatjac/tanahkita/actions/runs/52566173517](https://github.com/yosafatjac/tanahkita/actions/runs/52566173517) *(hijau pada merge `main` `b212277`)*
 
 ---
 
@@ -15,7 +15,7 @@
 | `DATABASE_URL` | Koneksi runtime `@prisma/adapter-pg` ke PostgreSQL 18 | **Ya** | `.env` (`produk`), `.env.test` (`produk_uji`) | `ci.yml` tingkat job (`postgres:18` `produk_uji`) | Integrasi Neon di Vercel (URL *pooled*) |
 | `DATABASE_URL_UNPOOLED` | Koneksi langsung untuk `prisma migrate deploy` (`prisma.config.ts`) | **Ya** | Tidak dipakai | Tidak dipakai | Integrasi Neon di Vercel (URL *unpooled*) |
 | `BETTER_AUTH_SECRET` | Penandatanganan sesi Better Auth | **Ya** | `.env` / `.env.local` | Secret `AUTH_SECRET_CI` | Vercel Secret baru (`openssl rand -base64 32`) |
-| `BETTER_AUTH_URL` | Base URL callback & cookie autentikasi | Tidak | `http://localhost:3000` (E2E: `3100`) | `http://localhost:3100` | Domain HTTPS produksi Vercel |
+| `BETTER_AUTH_URL` | Base URL callback & cookie autentikasi | Tidak | `http://localhost:3000` (E2E: `3100`) | `http://localhost:3100` | `https://tanahkita-mu.vercel.app` |
 | `POSTGRES_PASSWORD` | Password DB container pada `compose.yaml` | **Ya** | `.env` | `uji` (service container sementara) | Tidak dipakai (dikelola Neon) |
 | `CUACA_API_URL` | Endpoint Open-Meteo pada `/katalog` | Tidak | `.env` (aktif) / `.env.test` (offline) | `https://api.open-meteo.invalid/v1/forecast` | `https://api.open-meteo.com/v1/forecast` |
 | `CUACA_API_KEY` | Kunci opsional API cuaca | **Ya** | Kosong | Tidak dipakai | Kosong |
@@ -108,7 +108,17 @@ sehingga migrasi di Neon otomatis menggunakan koneksi langsung (*unpooled*), sed
   migrate-1  | Applying migration `20261210182017_auth_dan_pemilik`
   migrate-1  | All migrations have been successfully applied.
   ```
-* **Produksi (Vercel + Neon):** `[MENUNGGU TAHAP 2 — isi keluaran build log Vercel setelah deploy]`
+* **Produksi (Vercel + Neon — deployment `7VKAJVJ6G`, commit `b212277`):**
+  ```text
+  17:50:38.011  > tanahkita@0.2.0 build:vercel
+  17:50:38.011  > prisma migrate deploy && next build
+  17:50:38.907  Loaded Prisma config from prisma.config.ts.
+  17:50:39.065  Prisma schema loaded from prisma/schema.prisma.
+  17:50:39.083  Datasource "db": PostgreSQL database "neondb", schema "public" at "[REDACTED]"
+  17:50:39.722  2 migrations found in prisma/migrations
+  17:50:39.842  No pending migrations to apply.
+  ```
+  *(Dua migrasi awal diterapkan pada Neon `neondb` saat build pertama; pada redeploy final `7VKAJVJ6G` Prisma mengonfirmasi `No pending migrations to apply.` lalu `next build` dan `Deploy` selesai dengan status **Ready**.)*
 
 ### C. Alasan Tidak Memakai `migrate dev` atau `db push` di Produksi
 Produksi tidak boleh di-reset dan setiap perubahan skema harus terekam dalam riwayat migrasi Git. `prisma migrate dev` dapat memicu reset interaktif yang menghapus data, sedangkan `prisma db push` tidak menciptakan riwayat migrasi sehingga sulit diaudit dan di-*rollback*. Hanya `prisma migrate deploy` yang aman untuk menerapkan migrasi yang sudah di-commit.
@@ -134,8 +144,11 @@ Urutan langkah disusun dari cepat ke lambat (*fail-fast*):
 ### B. Tautan Run Hijau, Run Merah Disengaja, & Branch Protection `main`
 * **Run CI Hijau awal (commit `11adb78`, `1m47s`):** [https://github.com/yosafatjac/tanahkita/actions/runs/52562484317](https://github.com/yosafatjac/tanahkita/actions/runs/52562484317) — seluruh langkah (`postgres:18`, `npm ci`, `lint & typecheck`, `prisma migrate deploy`, `test:run`, `seed-uji.ts`, `build`, `playwright test`, dan upload artifact `laporan-playwright`) lulus 100%.
 * **Run CI Merah disengaja (commit `ab74586`, `1m1s`):** [https://github.com/yosafatjac/tanahkita/actions/runs/52563762132](https://github.com/yosafatjac/tanahkita/actions/runs/52563762132) — satu baris asersi `src/lib/otorisasi.test.ts` diubah sementara (`["PENGGUNA", "pengguna:lihat", false]` → `true`). Workflow berhenti merah tepat pada langkah `npm run test:run` (`AssertionError: expected false to be true` di baris 22), sehingga langkah `seed-uji.ts`, `build`, dan `test:e2e` dilewati otomatis (*fail-fast*).
-* **Perbaikan:** Baris asersi `src/lib/otorisasi.test.ts` dikembalikan ke `false`, diverifikasi hijau secara lokal (`36/36` unit lulus), dan di-push ulang ke PR `#21` agar gerbang CI kembali hijau sebelum merge ke `main`.
+* **Perbaikan & Run CI Hijau PR `#21` (commit `b9fbcd6`):** Baris asersi `src/lib/otorisasi.test.ts` dikembalikan ke `false`, diverifikasi hijau secara lokal (`36/36` unit lulus), dan di-push ulang ke PR `#21` → [https://github.com/yosafatjac/tanahkita/actions/runs/52564368104](https://github.com/yosafatjac/tanahkita/actions/runs/52564368104) (**success**).
+* **Run CI Hijau pasca-merge `main` (commit `b212277`):** [https://github.com/yosafatjac/tanahkita/actions/runs/52566173517](https://github.com/yosafatjac/tanahkita/actions/runs/52566173517) (**success**).
 * **Aturan status check wajib pada cabang `main`:** Ruleset aktif **`Protect main (CI uji)`** (ID `30808654`) di [https://github.com/yosafatjac/tanahkita/rules/30808654](https://github.com/yosafatjac/tanahkita/rules/30808654) — mewajibkan *Pull Request* sebelum merge (`0` approval agar pengembang solo dapat merge saat CI hijau) dan mewajibkan status check **`uji`** lulus.
+
+![Aturan Ruleset Cabang main Mewajibkan Pull Request dan Status Check CI uji](./screenshoot/modul-13/01_ruleset_main_ci_uji.png)
 
 ---
 
@@ -145,8 +158,44 @@ Urutan langkah disusun dari cepat ke lambat (*fail-fast*):
 * **Alasan:** Integrasi native Next.js 16, HTTPS otomatis Let's Encrypt, pengalihan HTTP → HTTPS, injeksi otomatis `DATABASE_URL` (*pooled*) dan `DATABASE_URL_UNPOOLED` (*direct*), serta Neon Free tidak kedaluwarsa 30 hari seperti Postgres gratis Render.
 * **Kuota Paket Gratis yang Diawasi:** Neon Free *scale-to-zero* setelah 5 menit tidak aktif (cold start ringan) dan kuota jam komputasi/penyimpanan bulanan; Vercel Hobby khusus non-komersial serta batas *bandwidth* bulanan.
 * **Pemisahan Produksi vs Preview:** Mengaktifkan Neon Preview Branching agar migrasi di branch fitur tidak menyentuh database produksi.
-* **Keluaran Uji Asap Produksi (HTTP→HTTPS, Header, `/api/health`, `401`, & Screenshot Cookie `Secure`):**
-  `[MENUNGGU TAHAP 2 — jalankan setelah deploy Vercel + Neon selesai]`
+* **URL Produksi (HTTPS):** [https://tanahkita-mu.vercel.app](https://tanahkita-mu.vercel.app) *(deployment Vercel `7VKAJVJ6G` dari commit `main` `b212277`, selaras dengan run CI hijau `#52566173517`; inspector: [https://vercel.com/yosafatjac/tanahkita/7VKAJVJ6GjvWi1Sjge8mcC9WM7cF](https://vercel.com/yosafatjac/tanahkita/7VKAJVJ6GjvWi1Sjge8mcC9WM7cF))*
+* **Konfigurasi Build Vercel:** **Root Directory** dikosongkan ke root repositori, **Framework Preset** `Next.js`, **Install Command** *override* `cp -R "Pengembangan Aplikasi Web/." . && rm -rf "Pengembangan Aplikasi Web" && npm ci`, dan **Build Command** *override* `npm run build:vercel` (lihat Kendala #6).
+* **Keluaran Uji Asap Produksi (`2026-12-31`, baca-saja tanpa suite Playwright penuh):**
+  ```text
+  # 1. Pengalihan HTTP -> HTTPS
+  $ curl -sI "http://tanahkita-mu.vercel.app" | grep -iE "^HTTP|^location"
+  HTTP/1.0 308 Permanent Redirect
+  Location: https://tanahkita-mu.vercel.app/
+
+  # 2. HTTPS & Header Keamanan
+  $ curl -sI "https://tanahkita-mu.vercel.app" | grep -iE "^HTTP|strict-transport-security|content-security-policy|x-content-type-options|x-frame-options|referrer-policy|permissions-policy"
+  HTTP/2 200
+  content-security-policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  permissions-policy: camera=(), microphone=(), geolocation=(), browsing-topics=()
+  referrer-policy: strict-origin-when-cross-origin
+  strict-transport-security: max-age=63072000; includeSubDomains; preload
+  x-content-type-options: nosniff
+  x-frame-options: DENY
+
+  # 3. Health Check Produksi
+  $ curl -si "https://tanahkita-mu.vercel.app/api/health" | grep -iE "^HTTP|^cache-control|^\{"
+  HTTP/2 200
+  cache-control: no-store
+  {"status":"ok","waktu":"2026-12-31T10:53:53.660Z"}
+
+  # 4. Endpoint Terlindungi Tanpa Sesi (harus 401)
+  $ curl -s -o /dev/null -w "POST /api/v1/item -> %{http_code}\n" -X POST "https://tanahkita-mu.vercel.app/api/v1/item"
+  POST /api/v1/item -> 401
+  $ curl -s -o /dev/null -w "GET /api/v1/pengguna -> %{http_code}\n" "https://tanahkita-mu.vercel.app/api/v1/pengguna"
+  GET /api/v1/pengguna -> 401
+
+  # 5. Verifikasi Atribut Cookie Sesi Produksi (nilai token disamarkan)
+  HTTP/2 200
+  set-cookie: __Secure-better-auth.session_token=[REDACTED]; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=Lax
+  ```
+* **Uji End-to-End Manual di Produksi HTTPS:** Akun rekaan `Pemohon Uji Mimika` (`pemohon.uji@tanahkita.example`, peran `PENGGUNA`, tanpa data pribadi nyata) berhasil didaftarkan lewat `/daftar`, membuat satu item sintetis `#1` (`Wilayah Ulayat Marga Amungme Blok Kwamki Uji`, distrik `Kwamki Narama`, `125 Ha`) lewat `/katalog/tambah`, dan tampil pada cakupan pemilik di `/dasbor`:
+
+![Aplikasi TanahKita Produksi HTTPS dan Verifikasi Dasbor Akun Sintetis dengan Cookie Sesi Bertanda Secure](./screenshoot/modul-13/02_produksi_https_cookie_secure.png)
 
 ---
 
@@ -164,6 +213,9 @@ Urutan langkah disusun dari cepat ke lambat (*fail-fast*):
    * *Tindak Lanjut:* Dicatat sebagai catatan operasional; jika kelak menggunakan *query engine* biner, paket `openssl` dapat dipasang pada tahap `builder`.
 5. **Korupsi metadata `containerd` (`bbolt`) saat kabel SSD eksternal terlepas mendadak:**
    * *Penyelesaian:* Menjalankan *Reset to factory defaults* pada Docker Desktop lalu membangun ulang image `tanahkita-web:v0.3` (`418MB`) dan `docker compose up --build -d` secara bersih tanpa memengaruhi basis data PostgreSQL lokal.
+6. **Deploy Vercel gagal pada tahap akhir (`A Serverless Function has an invalid name: "'Pengembangan Aplikasi Web/___next_launcher.cjs'". ... must not contain any space`):**
+   * *Penyebab:* Tahap `Clone`, `Install` (`prisma generate`), dan `Build` (`prisma migrate deploy` + `next build`) sudah lulus, namun selama **Root Directory** Vercel diisi `Pengembangan Aplikasi Web`, bundler internal `@vercel/next` menamai handler relatif terhadap root repo sehingga mengandung spasi yang ditolak server Serverless Vercel.
+   * *Penyelesaian:* Tanpa mengubah nama folder repositori (agar tautan Modul 4–12 dan tag `v0.1`–`v0.3` tetap utuh), **Root Directory** Vercel dikosongkan ke root repositori, **Install Command** di-*override* menjadi `cp -R "Pengembangan Aplikasi Web/." . && rm -rf "Pengembangan Aplikasi Web" && npm ci`, dan **Build Command** di-*override* menjadi `npm run build:vercel`. Redeploy `7VKAJVJ6G` berhasil **Ready** (`1m 6s`) dengan handler `___next_launcher.cjs` tanpa spasi.
 
 ---
 
@@ -171,9 +223,10 @@ Urutan langkah disusun dari cepat ke lambat (*fail-fast*):
 
 Pemanfaatan asisten AI dicatat pada [AI_LOG.md](../../AI_LOG.md):
 * **Alat:** Antigravity AI Coding Assistant (Google DeepMind).
-* **Bagian yang Dibantu AI (Tahap 1):** Membuat endpoint `/api/health`, memperbarui `.env.example`, `.gitignore`, `prisma.config.ts`, `next.config.ts` (`standalone`), `Dockerfile`, `.dockerignore`, `compose.yaml`, `scripts/cek-db-uji.ts`, `playwright.config.ts`, `.github/workflows/ci.yml`, `TUGAS_PENDAHULUAN_MODUL_13.md`, dan draf `docs/praktikum/modul-13.md`.
-* **Cara Verifikasi Mandiri (Tahap 1):**
-  1. Menjalankan simulasi build standalone dengan `DATABASE_URL` tiruan (`BUILD_STANDALONE=1`) → `18/18` rute sukses & `.next/standalone/server.js` terverifikasi ada.
-  2. Menguji endpoint nyata `GET /api/health` terhadap PostgreSQL lokal → `200 OK`, `cache-control: no-store`, seluruh header keamanan aktif.
-  3. Memeriksa `git ls-files | grep -E '(^|/)\.env'` dan `git check-ignore` → hanya `.env.example` dan `.env.test.example` yang terlacak.
-  4. Menjalankan regresi penuh `npm run uji:semua` (`lint`, `typecheck`, `db:uji`, Vitest + cakupan, Playwright E2E).
+* **Bagian yang Dibantu AI:** Membuat endpoint `/api/health`, memperbarui `.env.example`, `.gitignore`, `prisma.config.ts`, `next.config.ts` (`standalone`), `Dockerfile`, `.dockerignore`, `compose.yaml`, `scripts/cek-db-uji.ts`, `playwright.config.ts`, `.github/workflows/ci.yml`, `TUGAS_PENDAHULUAN_MODUL_13.md`, `docs/praktikum/modul-13.md`, serta membantu konfigurasi Vercel (`Install Command` / `Root Directory`) dan pengujian asap HTTPS produksi.
+* **Cara Verifikasi Mandiri:**
+  1. Menjalankan simulasi build standalone dengan `DATABASE_URL` tiruan (`BUILD_STANDALONE=1`) → `18/18` rute sukses & `.next/standalone/server.js` terverifikasi ada; simulasi `vercel build --prod` lokal → `handler: "___next_launcher.cjs"` tanpa spasi.
+  2. Memeriksa `git ls-files | grep -E '(^|/)\.env'` dan `git check-ignore` → hanya `.env.example` dan `.env.test.example` yang terlacak; `docker history` bersih (`CLEAN_NO_SECRETS`).
+  3. Memverifikasi Docker Compose nyata: `db` & `app` `healthy`, `migrate` `Exited (0)` (2 migrasi), seed `6 item, 6 ulasan`, `/katalog` `200 OK`, dan `/api/health` `200` → `503` saat `db` dihentikan → `200`.
+  4. Memverifikasi GitHub Actions CI (`52562484317` hijau, `52563762132` merah disengaja, `52564368104` hijau perbaikan PR `#21`, `52566173517` hijau pasca-merge `main`) beserta Ruleset aktif `Protect main (CI uji)` (`30808654`).
+  5. Memverifikasi deployment produksi Vercel + Neon `7VKAJVJ6G` (`https://tanahkita-mu.vercel.app`) lewat uji asap `curl` (`308` HTTP→HTTPS, 6 header keamanan, `/api/health` `200` `no-store`, `401` tanpa sesi, dan `Set-Cookie` `__Secure-better-auth.session_token` bertanda `HttpOnly; Secure; SameSite=Lax`) serta alur daftar & tambah item sintetis di `/dasbor`.
